@@ -222,17 +222,27 @@
 .detective .review-row{display:flex;align-items:center;gap:10px;margin-top:10px}
 .detective .hist-foot,.detective .set-foot{display:flex;align-items:center;gap:8px;margin-top:10px}
 /* 서버 설정 */
-.detective .set-body{flex:1;min-height:0}
-.detective .set-foot{position:sticky;bottom:-14px;background:var(--bg);padding:8px 0}
+.detective .set{overflow:hidden}
+.detective .set-body{flex:1;min-height:0;overflow:auto;padding:0 6px 12px 0}
+.detective .set-foot{border-top:1px solid var(--line);padding:8px 0 0;margin-top:0}
 .detective .set-sec{margin:14px 0 6px;padding-bottom:4px;border-bottom:1px dashed var(--line)}
 .detective .fgrid{display:flex;flex-direction:column;gap:6px}
-.detective .frow{display:grid;grid-template-columns:150px minmax(0,420px) 1fr;gap:10px;align-items:center}
+.detective .frow{display:grid;grid-template-columns:140px minmax(220px,460px) minmax(160px,1fr);gap:4px 12px;align-items:center}
+.detective .frow>.seg{justify-self:start}
+.detective .frow>.check{margin:2px 0;min-width:0}
+.detective .frow>.check.span2{grid-column:2 / span 2}
+.detective .frow>.muted{overflow-wrap:anywhere}
+.detective .modal .frow{grid-template-columns:110px minmax(0,1fr)}
+.detective .modal .frow>.muted{grid-column:2}
 .detective .frow>b{font-size:13px}
 .detective .frow .inp{width:100%}
-.detective .inline{display:inline-flex;align-items:center;gap:6px}
-.detective .inline .inp{width:auto}
-.detective .srv-page{display:grid;grid-template-columns:300px 1fr;gap:14px;min-height:0}
-.detective .srv-list{display:flex;flex-direction:column;gap:6px;min-height:280px}
+.detective .inline{display:flex;align-items:center;gap:6px;min-width:0}
+.detective .inline .inp{flex:1;width:auto;min-width:0}
+.detective .inline .inp.fixed{flex:none}
+.detective .inline .sel{flex:none;width:130px}   /* 예시 고르기: 긴 보기 글 때문에 옆 입력칸이 줄어들지 않게 */
+.detective .srv-page{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}
+.detective .srv-list{display:flex;flex-direction:column;gap:6px}
+.detective .srv-list .tbl-wrap{max-height:340px;min-height:120px}
 .detective .srv-form{min-width:0;display:flex;flex-direction:column;gap:6px}
 .detective .srv-title{display:flex;align-items:center;gap:8px}
 .detective .srv-title h3{margin:0;font-size:17px}
@@ -248,7 +258,10 @@
   .detective .left{width:320px}
   .detective .run-rows{grid-template-columns:auto 140px 1fr}
   .detective .res-cards{grid-template-columns:repeat(3,1fr)}
-  .detective .hist-body{grid-template-columns:1fr}
-  .detective .srv-page{grid-template-columns:1fr}
-  .detective .frow{grid-template-columns:120px 1fr}
+  .detective .hist-body{grid-template-columns:340px 1fr}
+}
+@media (max-width:860px){
+  .detective .hist-body,.detective .srv-page{grid-template-columns:1fr}
+  .detective .frow{grid-template-columns:110px minmax(0,1fr)}
+  .detective .frow>.muted{grid-column:2}
 }

@@ -28,7 +28,7 @@
   // ------------------------------------------------------------ 입력 칸 도우미
   function input(obj, key, opts) {
     opts = opts || {};
-    var i = el("input", { class: "inp" + (opts.mono ? " mono" : ""), value: obj[key] === undefined || obj[key] === null ? "" : String(obj[key]),
+    var i = el("input", { class: "inp" + (opts.mono ? " mono" : "") + (opts.width ? " fixed" : ""), value: obj[key] === undefined || obj[key] === null ? "" : String(obj[key]),
       style: opts.width ? "width:" + opts.width : null, type: opts.type || "text", "aria-label": opts.label || key });
     i.addEventListener("input", function () { obj[key] = opts.list ? split(i.value) : i.value; if (opts.onInput) opts.onInput(i.value); });
     if (opts.list) i.value = (obj[key] || []).join(", ");
@@ -39,8 +39,9 @@
     var c = el("input", { type: "checkbox" });
     c.checked = !!obj[key];
     c.addEventListener("change", function () { obj[key] = c.checked; });
-    return el("div", { class: "frow" }, el("span"), el("label", { class: "check" }, c, el("span", { text: label })),
-      hint ? el("span", { class: "muted small", text: hint }) : el("span"));
+    // 안내가 없으면 체크 글이 안내 칸까지 쓴다 (긴 글이 옆 칸으로 넘쳐 겹치지 않게)
+    return el("div", { class: "frow" }, el("span"), el("label", { class: "check" + (hint ? "" : " span2") }, c, el("span", { text: label })),
+      hint ? el("span", { class: "muted small", text: hint }) : null);
   }
 
   function row(label, control, hint) {
@@ -106,7 +107,7 @@
     var pw = el("input", { class: "inp", type: "password", autocomplete: "off", value: T.secrets.passwords[s.name] || "", "aria-label": "비밀번호" });
     U.asciiInput(pw, setMsg);
     pw.addEventListener("input", function () { T.secrets.passwords[s.name] = pw.value; });
-    var keyFile = input(s, "key_file", { width: "260px" });
+    var keyFile = input(s, "key_file", { mono: true });
     var auth = s.auth || d.ssh.auth || "password";
     function authState(a) { pw.disabled = a === "key"; keyFile.disabled = a !== "key"; }
     authState(auth);
@@ -257,7 +258,7 @@
     api().format_help().then(function (h) {
       var d = T.draft;
       var nameIn = el("input", { class: "inp", value: name || "" });
-      var fmt = el("input", { class: "inp mono", style: "flex:1", value: name ? (d.log_formats[name] || "") : '%h %l %u %t "%r" %s %b' });
+      var fmt = el("input", { class: "inp mono", value: name ? (d.log_formats[name] || "") : '%h %l %u %t "%r" %s %b' });
       var ex = el("select", { class: "sel" }, el("option", { value: "", text: "예시 넣기 ▾" }),
         h.examples.map(function (e, i) { return el("option", { value: String(i), text: e.name + " · " + e.label }); }));
       var sample = el("textarea", { rows: "5", class: "mono", placeholder: "샘플 로그 (마스킹한 실제 로그 1~5줄)" });
@@ -280,7 +281,7 @@
       var m = U.modal({ title: name ? "로그 형식 편집" : "새 로그 형식", heading: name ? "로그 형식 편집" : "새 로그 형식", wide: true,
         icon: "%", escValue: null,
         body: [
-          el("div", { class: "fgrid" }, row("형식 이름", nameIn), row("형식", el("span", { class: "inline", style: "flex:1" }, ex, fmt))),
+          el("div", { class: "fgrid" }, row("형식 이름", nameIn), row("형식", el("span", { class: "inline" }, ex, fmt))),
           el("div", { class: "tbl-wrap", style: "margin:8px 0;max-height:180px" }, el("table", { class: "tbl" }, el("tbody", null,
             h.help.map(function (x) { return el("tr", null, el("td", { class: "mono nowrap", text: x.token }), el("td", { text: x.text })); })))),
           el("div", { class: "muted small", text: "IP와 시간만 읽혀도 점검됩니다. 요청·응답 코드가 없는 로그(에러·업무 로그)는 404·500·공격 판정을 하지 않습니다." }),
@@ -334,7 +335,7 @@
       el("div", { class: "fgrid" },
         row("경로 스캔 기준", el("span", { class: "inline" }, "404 응답이 ", input(det, "scan_404_threshold", { width: "80px" }),
           " 건 이상이면 '경로 스캔'으로 판정")),
-        row("공격 시그니처", el("span", { class: "inline", style: "flex:1" }, sig, el("button", { class: "btn small", type: "button", text: "...",
+        row("공격 시그니처", el("span", { class: "inline" }, sig, el("button", { class: "btn small", type: "button", text: "...",
           onclick: function () { api().pick_signature_file().then(function (r) { if (r.ok) { det.signature_file = r.path; sig.value = r.path; showSig(); } }); } }))),
         row("", sigInfo)),
       section("위험도는 이렇게 정합니다"),
@@ -346,7 +347,7 @@
 
   function generalPage(body) {
     var g = T.draft.general, ssh = T.draft.ssh;
-    var saveDir = input(g, "save_dir", { width: "320px" });
+    var saveDir = input(g, "save_dir", { mono: true });
     var fmtList = el("datalist", { id: "det-fmt-names" }, Object.keys(T.draft.log_formats).map(function (n) { return el("option", { value: n }); }));
     var localFmt = input(g, "local_log_format");
     localFmt.setAttribute("list", "det-fmt-names");
