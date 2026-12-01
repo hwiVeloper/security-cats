@@ -10,13 +10,17 @@ from seccats import APP_ID
 _CAT_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
-def app_dir() -> Path:
+def app_home() -> Path:
+    """데이터 폴더 위치. 만들지는 않는다 (import 때 계산해 두는 경로용)."""
     home = os.environ.get("SECCATS_HOME")
     if home:
-        d = Path(home)
-    else:
-        appdata = os.environ.get("APPDATA")
-        d = (Path(appdata) if appdata else Path.home() / "AppData" / "Roaming") / APP_ID
+        return Path(home)
+    appdata = os.environ.get("APPDATA")
+    return (Path(appdata) if appdata else Path.home() / "AppData" / "Roaming") / APP_ID
+
+
+def app_dir() -> Path:
+    d = app_home()
     d.mkdir(parents=True, exist_ok=True)
     return d
 

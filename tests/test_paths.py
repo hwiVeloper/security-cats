@@ -21,3 +21,12 @@ def test_cat_dir(tmp_path, monkeypatch):
     assert paths.cat_dir("sleepy") == tmp_path / "cats" / "sleepy" and (tmp_path / "cats" / "sleepy").is_dir()
     with pytest.raises(ValueError):
         paths.cat_dir("../x")
+
+
+def test_app_home_does_not_create_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECCATS_HOME", str(tmp_path / "home"))
+    assert paths.app_home() == tmp_path / "home"
+    assert not (tmp_path / "home").exists()
+    monkeypatch.delenv("SECCATS_HOME")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert paths.app_home() == tmp_path / "security-cats"
