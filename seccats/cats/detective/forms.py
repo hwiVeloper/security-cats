@@ -24,8 +24,28 @@ def _num(v):
     return v   # 숫자가 아니면 그대로 두어 [저장] 때 검사(config.validate)가 알려 준다
 
 
+# iptrace 설정 화면(collect)이 앞뒤 빈칸을 지우던 글 칸. 키·토큰 앞 글자('Bearer ')는 뒤 빈칸이 뜻이 있어 그대로 둔다.
+_STRIP = (("general", "save_dir"), ("general", "local_log_format"), ("detect", "signature_file"), ("ssh", "user"),
+          ("ai", "url"), ("ai", "model"), ("ai", "key_header"), ("ai", "extra_headers"),
+          ("email", "url"), ("email", "service_seq"), ("email", "token_header"), ("email", "sender"), ("email", "to"),
+          ("email", "cc"), ("email", "title_prefix"), ("email", "success_code"), ("email", "extra_headers"))
+_STRIP_SERVER = ("name", "host", "port", "user", "key_file")
+
+
+def _strip(v):
+    return v.strip() if isinstance(v, str) else v
+
+
 def coerce_numbers(draft: dict) -> dict:
+    """화면에서 온 초안: 글 칸 앞뒤 빈칸을 지우고, 숫자 칸은 숫자로 바꾼다 (원본 settings_page.collect)."""
     out = copy.deepcopy(draft)
+    for sec, key in _STRIP:
+        if key in out.get(sec, {}):
+            out[sec][key] = _strip(out[sec][key])
+    for s in out.get("servers", []):
+        for key in _STRIP_SERVER:
+            if key in s:
+                s[key] = _strip(s[key])
     for sec, key in _NUMERIC:
         if key in out.get(sec, {}):
             out[sec][key] = _num(out[sec][key])

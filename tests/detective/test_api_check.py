@@ -276,3 +276,28 @@ def test_check_methods_exist(setup):
             "missing_passwords", "set_passwords", "start_check", "get_job", "answer_hostkey", "cancel_job",
             "import_iptrace"} <= names
     assert not [n for n in dir(api) if not n.startswith("_") and not inspect.ismethod(getattr(api, n))]
+
+
+def test_save_config_trims_text_fields(setup):
+    """iptrace 설정 화면(collect)처럼 글 칸 앞뒤 빈칸을 지운다. 붙여 넣은 '10.0.0.5 ' 로 접속이 깨지지 않게."""
+    api, _ = setup
+    draft = api.get_state()["config"]
+    draft["servers"][0].update(name=" web01 ", host=" 10.0.0.5 ", user=" me ")
+    draft["ssh"]["user"] = " common "
+    draft["ai"].update(url=" https://ai.foo.bar/v1 ", key_prefix="Bearer ")
+    draft["email"].update(sender=" sec@foo.bar ", title_prefix=" [IPtrace] ")
+    assert api.save_config(draft, {})["ok"]
+    saved = cfgmod.load(paths.CONFIG_FILE)
+    s = saved["servers"][0]
+    assert (s["name"], s["host"], s["user"], saved["ssh"]["user"]) == ("web01", "10.0.0.5", "me", "common")
+    assert saved["ai"]["url"] == "https://ai.foo.bar/v1" and saved["ai"]["key_prefix"] == "Bearer "   # 앞 글자는 그대로
+    assert (saved["email"]["sender"], saved["email"]["title_prefix"]) == ("sec@foo.bar", "[IPtrace]")
+    assert api.missing_passwords(["web01"])["items"][0]["key"] == "me@10.0.0.5:22"
+
+
+def test_spaces_only_server_name_is_rejected(setup):
+    api, _ = setup
+    draft = api.get_state()["config"]
+    draft["servers"][0]["name"] = "   "
+    r = api.save_config(draft, {})
+    assert not r["ok"] and any("이름이 비어 있습니다" in e for e in r["errors"])

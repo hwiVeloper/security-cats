@@ -3,7 +3,7 @@
 security-cats-cli doctor가 지금 파일과 비교해 손으로 옮기다 빠지거나 섞인 파일을 찾는다.
 """
 VERSION = '0.1.0'
-CREATED = '2026-12-01 14:26'
+CREATED = '2026-12-01 15:15'
 
 FILES = {
     'seccats/cats/detective/__init__.py': 'b2e58efb6b7e1d1b',
@@ -29,7 +29,7 @@ FILES = {
     'seccats/cats/detective/core/report.py': '98d23daf7af6637b',
     'seccats/cats/detective/core/report_html.py': '81ecbc92d35ee344',
     'seccats/cats/detective/dialogs.py': '6bf126e4e75d37b7',
-    'seccats/cats/detective/forms.py': '03c3ac2beab27670',
+    'seccats/cats/detective/forms.py': '6ba1fb45135e2bf7',
     'seccats/cats/detective/jobs.py': '510c6f2fae9c6e3e',
     'seccats/cats/detective/legacy.py': '1b12f05c7b0b2636',
     'seccats/cats/detective/paths.py': 'c06423dc09bbe929',

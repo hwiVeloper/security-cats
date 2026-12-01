@@ -60,6 +60,17 @@
   }
 
   // ------------------------------------------------------------ 대화상자
+  // 열린 대화상자 쌓임. 키(Enter·Esc)는 맨 위 대화상자만 받는다 (아래 대화상자의 [보내기]가 같이 눌리지 않게).
+  var stack = [];
+  doc.addEventListener("keydown", function (e) {
+    var top = stack[stack.length - 1];
+    if (!top || hidden()) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); top.esc(); }
+    else if (e.key === "Enter" && top.primary && e.target.tagName !== "TEXTAREA" && !top.primary.disabled) {
+      e.preventDefault(); e.stopImmediatePropagation(); top.primary.click();
+    }
+  }, true);
+
   // opts: {title, heading, sub, icon, iconClass, body:[nodes], buttons:[{text, cls, value, onClick}], wide, mid,
   //        escValue, enterValue, attention}
   // 돌려주는 값: {close(value), node, msg(text, cls), done: Promise<value>}
@@ -70,10 +81,12 @@
     var msgEl = el("span", { class: "msg" });
     var box = el("div", { class: "modal" + (opts.wide ? " wide" : opts.mid ? " mid" : ""), role: "dialog",
       "aria-modal": "true", tabindex: "-1", "aria-label": opts.heading || opts.title || "" });
+    var entry = {};
     function close(value) {
       if (!back.parentNode) return;
       back.parentNode.removeChild(back);
-      doc.removeEventListener("keydown", onKey, true);
+      var i = stack.indexOf(entry);
+      if (i >= 0) stack.splice(i, 1);
       resolve(value);
     }
     var foot = el("div", { class: "modal-foot" }, msgEl);
@@ -87,14 +100,9 @@
       if (b.cls && b.cls.indexOf("pri") >= 0) primary = btn;
       foot.appendChild(btn);
     });
-    function onKey(e) {
-      if (!back.parentNode || hidden()) return;
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(opts.escValue); }
-      else if (e.key === "Enter" && primary && e.target.tagName !== "TEXTAREA" && !primary.disabled) {
-        e.preventDefault(); primary.click();
-      }
-    }
-    doc.addEventListener("keydown", onKey, true);
+    entry.primary = primary;
+    entry.esc = function () { close(opts.escValue); };
+    stack.push(entry);
     append(box, [
       el("div", { class: "modal-head" },
         opts.icon ? el("span", { class: "ico" + (opts.iconClass ? " " + opts.iconClass : ""), text: opts.icon }) : null,
@@ -172,15 +180,17 @@
   }
 
   // engine 의 처음 보는 호스트 키 질문. [신뢰하고 계속] 만 true. [이 서버 건너뛰기]·[취소]는 그 서버만 실패.
-  function hostKeyDialog(p) {
+  function hostKeyModal(p) {
     return modal({ title: "호스트 키 확인", heading: "처음 접속하는 서버입니다", sub: p.server + " (" + p.host + ")",
       icon: "!", iconClass: "warn", mid: true, escValue: false,
       body: [el("div", { class: "fp", text: p.key_type + "\n" + p.fingerprint }),
         el("div", { text: "서버 담당자에게 위 지문이 맞는지 확인한 뒤 신뢰하세요." }),
         el("div", { class: "muted small", text: "신뢰하면 config\\known_hosts에 저장되어 다음부터 묻지 않습니다." })],
       buttons: [{ text: "취소", value: false }, { text: "이 서버 건너뛰기", value: false },
-        { text: "신뢰하고 계속", cls: "pri", value: true }], attention: true }).done;
+        { text: "신뢰하고 계속", cls: "pri", value: true }], attention: true });
   }
+
+  function hostKeyDialog(p) { return hostKeyModal(p).done; }
 
   // 표 대화상자: columns [{key, label, cls}], rows [{...}], rowClass(row)
   function listDialog(opts) {
@@ -222,20 +232,34 @@
   }
 
   // 작업을 끝날 때까지 묻는다. 호스트 키 질문이 오면 대화상자로 묻고 답한다.
+  // 답하기 전에 질문이 사라지면(5분 동안 답이 없어 그 서버를 건너뜀, 작업 끝남) 대화상자를 닫고 알린다.
   function poll(job, onProgress) {
     return new Promise(function (resolve) {
-      var asking = false;
+      var asking = null;      // {id, server, m} 지금 떠 있는 호스트 키 대화상자
+      var answered = {};      // 이미 답한 질문 id (답이 닿기 전에 읽은 상태로 다시 묻지 않게)
+      function dropStale() {
+        if (!asking) return;
+        var a = asking;
+        asking = null;
+        a.m.close(null);
+        toast("응답이 없어 " + a.server + " 서버는 건너뛰었어요.");
+      }
       function tick() {
         api.get_job(job).then(function (st) {
-          if (!st || !st.ok) { resolve(st || { ok: false, state: "error", error: "작업 상태를 읽지 못했습니다." }); return; }
+          if (!st || !st.ok) { dropStale(); resolve(st || { ok: false, state: "error", error: "작업 상태를 읽지 못했습니다." }); return; }
           if (onProgress) onProgress(st);
-          if (st.prompt && !asking) {
-            asking = true;
-            hostKeyDialog(st.prompt).then(function (trust) {
-              return api.answer_hostkey(job, st.prompt.id, !!trust);
-            }).then(function () { asking = false; });
+          if (asking && (!st.prompt || st.prompt.id !== asking.id)) dropStale();
+          if (st.prompt && !asking && !answered[st.prompt.id]) {
+            var p = st.prompt, m = hostKeyModal(p);
+            asking = { id: p.id, server: p.server, m: m };
+            m.done.then(function (trust) {
+              if (trust === null || !asking || asking.m !== m) return;   // 오래돼서 닫힌 대화상자
+              asking = null;
+              answered[p.id] = true;
+              return api.answer_hostkey(job, p.id, !!trust);
+            });
           }
-          if (st.state !== "running") { resolve(st); return; }
+          if (st.state !== "running") { dropStale(); resolve(st); return; }
           setTimeout(tick, 400);
         }, function () { setTimeout(tick, 1000); });
       }
