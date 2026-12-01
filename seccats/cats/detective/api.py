@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import functools
 import inspect
+import os
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
 from seccats.cats.detective import dialogs as dialogmod
-from seccats.cats.detective import forms, legacy, paths, views
-from seccats.cats.detective.core import audit, engine, history, ioc
+from seccats.cats.detective import conntest, forms, legacy, paths, views
+from seccats.cats.detective.core import audit, engine, history, ioc, report
+from seccats.cats.detective.core.parser import EXAMPLES, FORMAT_HELP, LogParser, detect_format
 from seccats.cats.detective.core import config as cfgmod
 from seccats.cats.detective.core.detector import Signatures
 from seccats.cats.detective.core.engine import KST
@@ -301,6 +303,207 @@ class DetectiveApi:
         except KeyError:
             raise _UserError("작업을 찾을 수 없습니다.") from None
         return {"ok": True}
+
+    # ---------------------------------------------------------------- 결과·보고서
+
+    def _need_result(self):
+        if self._result is None:
+            raise _UserError("점검 결과가 없습니다.")
+        return self._result
+
+    @_safe
+    def get_result(self, server: str) -> dict:
+        with self._lock:
+            result = self._need_result()
+            cfg = self._cfg()
+            v = views.result_view(result, server or "", cfg)
+        return {"ok": True, **v, "unsaved": self._unsaved, "ai_enabled": bool(cfg["ai"].get("enabled")),
+                "email_enabled": bool(cfg["email"].get("enabled"))}
+
+    @_safe
+    def get_ip(self, ip: str, server: str, status: str) -> dict:
+        with self._lock:
+            result = self._need_result()
+            try:
+                return {"ok": True, **views.ip_view(result, ip, server or "", status or "all", self._cfg())}
+            except KeyError:
+                raise _UserError("그 IP는 이번 점검에 없습니다.") from None
+
+    @_safe
+    def parse_errors(self) -> dict:
+        with self._lock:
+            return {"ok": True, **views.parse_errors_view(self._need_result())}
+
+    @_safe
+    def copy_logs(self, ip: str, server: str, status: str) -> dict:
+        if not ip:
+            raise _UserError("먼저 IP를 고르세요.")
+        with self._lock:
+            text, n = views.copy_logs_text(self._need_result(), ip, server or "", status or "all")
+        return {"ok": True, "text": text, "count": n}
+
+    @_safe
+    def reply_text(self) -> dict:
+        with self._lock:
+            return {"ok": True, "text": report.reply_text(self._need_result())}
+
+    @_safe
+    def pick_report_path(self) -> dict:
+        """[보고서 저장...]: 파일 이름을 먼저 고른다 (그다음 AI 분석, 그다음 save_report — iptrace 와 같은 순서)."""
+        result = self._need_result()
+        folder = paths.resolve(self._cfg()["general"].get("save_dir") or "out")
+        folder.mkdir(parents=True, exist_ok=True)
+        p = self._dialogs["save_file"](report.default_filename(result), "report", str(folder))
+        return {"ok": True, "path": p} if p else {"ok": False, "path": None}
+
+    @_safe
+    def save_report(self, path: str) -> dict:
+        if self._runner.busy():
+            raise _UserError("AI 분석이 끝나면 저장할 수 있습니다.")
+        cfg = self._cfg()
+        note = ""
+        if str(path).lower().endswith(".xlsx") and not report.has_xlsx():
+            note = ("엑셀 저장 모듈(openpyxl)이 설치되지 않아 CSV 파일(엑셀에서 열림)로 저장합니다.\n"
+                    f"저장 폴더: {os.path.splitext(path)[0]}_csv")
+        with self._lock:
+            result = self._need_result()
+            try:
+                kind, saved = report.save(result, path, mask=cfg["report"].get("mask_query", False),
+                                          ioc_result=self._ioc_res)
+            except PermissionError:
+                raise _UserError("파일을 저장할 수 없습니다. 같은 파일이 엑셀에서 열려 있으면 닫고 다시 시도하세요.") from None
+            shown = os.path.dirname(saved[0]) if kind == "csv" else saved
+            result.saved_path = shown
+            audit.log_save(shown)
+            self._unsaved = False
+        return {"ok": True, "kind": kind, "path": saved[0] if kind == "csv" else saved, "shown": shown, "note": note}
+
+    @_safe
+    def open_path(self, path: str, folder: bool) -> dict:
+        self._dialogs["open_path"](os.path.dirname(path) if folder else path)
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- 연결 테스트
+
+    @_safe
+    def start_connection_test(self, names: list, draft: dict | None = None, passwords: dict | None = None) -> dict:
+        if self._runner.busy():
+            raise Busy()
+        cfg = forms.coerce_numbers(draft) if draft else self._cfg()
+        servers = [_server(cfg, n) for n in names or []]
+        if not servers:
+            raise _UserError("연결 테스트할 서버를 고르세요 (로컬 폴더 모드에서는 필요 없습니다).")
+        for s in servers:
+            if not s.get("host") or not cfgmod.effective_ssh(cfg, s).get("user"):
+                raise _UserError("SSH 주소와 계정을 먼저 입력하세요.")
+        if passwords:
+            forms.apply_secrets(cfg, {"passwords": passwords}, self._session)
+        if self._missing(cfg, servers):
+            raise _UserError("비밀번호를 입력하세요.")
+        session = self._session
+
+        class _Main:   # conntest 가 쓰는 비밀번호 창구 (iptrace 의 MainWindow.pw_for / mark_auth_failed)
+            @staticmethod
+            def pw_for(server, c=None):
+                return session.password_for(cfgmod.password_key(c or cfg, server))
+
+            @staticmethod
+            def mark_auth_failed(server, pw, c=None):
+                session.mark_failed(cfgmod.password_key(c or cfg, server), pw or "")
+
+        def run(job):
+            rows = conntest.run_connection_test(None, job.cancel, job.ask_host, servers, _Main, cfg)
+            return views.conn_rows(rows)
+        return {"ok": True, "job": self._runner.start("connection_test", run)}
+
+    # ---------------------------------------------------------------- 점검 이력
+
+    @_safe
+    def list_history(self, q: str) -> dict:
+        self._ready()
+        q = (q or "").strip()
+        return {"ok": True, **views.history_rows(history.list_checks(q), q, history.ip_history(q) if q else None)}
+
+    @_safe
+    def get_history(self, check_id: int) -> dict:
+        self._ready()
+        rec = history.get(int(check_id))
+        if rec is None:
+            raise _UserError("점검 이력을 찾을 수 없습니다.")
+        return {"ok": True, **views.history_detail(rec), "review_states": list(history.REVIEW_STATES)}
+
+    @_safe
+    def save_review(self, check_id: int, review: str, memo: str) -> dict:
+        self._ready()
+        if review not in history.REVIEW_STATES:
+            raise _UserError(f"검토 상태가 올바르지 않습니다: {review}")
+        history.update_review(int(check_id), review, memo or "")
+        return {"ok": True, "message": "검토 내용을 저장했습니다."}
+
+    @_safe
+    def delete_history(self, check_id: int) -> dict:
+        self._ready()
+        history.delete(int(check_id))
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- 판정 기준·로그 형식
+
+    @_safe
+    def signature_info(self, path: str) -> dict:
+        self._ready()
+        try:
+            sig = Signatures.load(paths.resolve(path or "rules/signatures.json"))
+        except (OSError, ValueError) as e:
+            return {"ok": True, "error": f"시그니처 파일을 읽을 수 없습니다: {e}"}
+        return {"ok": True, "count": sig.rule_count, "version": sig.version,
+                "text": f"● 규칙 {sig.rule_count}개 사용 중 · 버전 {sig.version}"}
+
+    @_safe
+    def format_help(self) -> dict:
+        return {"ok": True, "help": [{"token": t, "text": d} for t, d in FORMAT_HELP],
+                "examples": [{"name": k, "label": lb, "pattern": f} for k, lb, f in EXAMPLES]}
+
+    @_safe
+    def try_format(self, pattern: str, sample: str) -> dict:
+        """형식 편집 창의 [시험] (원본 FormatDialog.test 문구)."""
+        try:
+            p = LogParser(pattern or "")
+        except Exception as e:  # noqa: BLE001
+            return {"ok": True, "line": f"형식 오류: {e}", "level": "fail"}
+        lines = [x for x in (sample or "").splitlines() if x.strip()]
+        if not lines:
+            return {"ok": True, "line": "샘플 줄을 넣으세요.", "level": "warn"}
+        got_all = [p.parse(x) for x in lines]
+        r = next((x for x in got_all if x), None)
+        n = sum(1 for x in got_all if x)
+        if not r:
+            return {"ok": True, "line": f"✖ 이 형식으로 샘플 줄을 읽지 못했습니다 (0/{len(lines)}줄).", "level": "fail"}
+        # 읽은 값만 보여 준다 (웹 로그가 아니면 요청·응답 칸이 없다)
+        got = [f"IP={r.remote_ip}", f"시간={r.time:%Y-%m-%d %H:%M:%S}" if r.time else "",
+               f"{r.method} {r.url[:50]}".strip(), f"응답={r.status}" if r.status is not None else "",
+               f"크기={r.bytes}" if r.bytes else "", f"UA={r.user_agent[:30]}" if r.user_agent else "",
+               f"XFF={', '.join(r.xff)}" if r.xff else ""]
+        text = f"{'✔' if n == len(lines) else '△'} {n}/{len(lines)}줄 일치 · 예: " + "  ".join(x for x in got if x)
+        warn = n != len(lines)
+        if r.time is None:
+            text += "\n△ 시간을 읽지 못했습니다. 기간 필터가 적용되지 않으니 %t 또는 %{...}t를 확인하세요."
+            warn = True
+        if not r.method and r.status is None:
+            text += "\n· 요청·응답 코드가 없는 로그입니다 (웹 로그가 아니면 정상). 404·500·공격 판정은 하지 않습니다."
+        return {"ok": True, "line": text, "level": "warn" if warn else "ok"}
+
+    @_safe
+    def auto_format(self, sample: str, formats: dict) -> dict:
+        """형식 편집 창의 [자동 확인] (원본 FormatDialog.auto)."""
+        lines = [x for x in (sample or "").splitlines() if x.strip()]
+        if not lines:
+            raise _UserError("샘플 줄을 넣으세요.")
+        best = detect_format(lines, {"log_formats": dict(formats or {})})[0]
+        if not best[2]:
+            raise _UserError("✖ 맞는 기본 형식이 없습니다. [예시 넣기]에서 비슷한 형식을 고른 뒤 고쳐 보세요.")
+        tried = self.try_format(best[1], sample)
+        return {"ok": True, "name": best[0], "pattern": best[1], "is_new": best[0] not in (formats or {}),
+                "line": tried["line"], "level": tried["level"]}
 
     def _shutdown(self) -> None:
         """창이 닫힐 때 본체가 부른다. 진행 중인 작업을 멈추고 걸린 질문을 거절한다."""

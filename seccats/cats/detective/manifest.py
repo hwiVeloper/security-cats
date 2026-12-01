@@ -3,11 +3,11 @@
 security-cats-cli doctor가 지금 파일과 비교해 손으로 옮기다 빠지거나 섞인 파일을 찾는다.
 """
 VERSION = '0.1.0'
-CREATED = '2026-12-01 14:09'
+CREATED = '2026-12-01 14:20'
 
 FILES = {
     'seccats/cats/detective/__init__.py': 'b2e58efb6b7e1d1b',
-    'seccats/cats/detective/api.py': '67c474cd184e5cc9',
+    'seccats/cats/detective/api.py': '3a6baae4c5478c18',
     'seccats/cats/detective/briefing.py': '4537159215a401ae',
     'seccats/cats/detective/cli.py': '4559e138e2a43b08',
     'seccats/cats/detective/conntest.py': '74e4fddb232f13fc',
@@ -28,13 +28,13 @@ FILES = {
     'seccats/cats/detective/core/parser.py': 'b929c29e5be398b1',
     'seccats/cats/detective/core/report.py': '98d23daf7af6637b',
     'seccats/cats/detective/core/report_html.py': '81ecbc92d35ee344',
-    'seccats/cats/detective/dialogs.py': '17525a773e11be8e',
+    'seccats/cats/detective/dialogs.py': '6bf126e4e75d37b7',
     'seccats/cats/detective/forms.py': '03c3ac2beab27670',
     'seccats/cats/detective/jobs.py': '510c6f2fae9c6e3e',
     'seccats/cats/detective/legacy.py': '1b12f05c7b0b2636',
     'seccats/cats/detective/paths.py': 'c06423dc09bbe929',
     'seccats/cats/detective/session.py': '7d0bd231205875de',
-    'seccats/cats/detective/views.py': '1c7f2b35da0eb2fb',
+    'seccats/cats/detective/views.py': 'b54dcd6dfe973dd2',
 }
 
 NAMES = {
@@ -60,11 +60,11 @@ NAMES = {
     'seccats.cats.detective.core.parser': ['EXAMPLES', 'FORMAT_HELP', 'LogFormatError', 'LogParser', 'PRESETS', 'XFF_SUFFIX', 'detect_format', 'extract_ips', 'guess_time', 'resolve_format', 'unparsed_record'],
     'seccats.cats.detective.core.report': ['MEMO', 'attachment_filename', 'console_summary', 'default_filename', 'email_html', 'email_text', 'email_title', 'has_xlsx', 'mask_query', 'reply_text', 'save', 'save_csv', 'save_xlsx', 'status_text'],
     'seccats.cats.detective.core.report_html': ['CSS', 'GRADE_TEXT', 'JS', 'build_html', 'save_html'],
-    'seccats.cats.detective.dialogs': ['DEFAULT', 'FILE_TYPES', 'open_file', 'pick_folder', 'save_file'],
+    'seccats.cats.detective.dialogs': ['DEFAULT', 'FILE_TYPES', 'open_file', 'open_path', 'pick_folder', 'save_file'],
     'seccats.cats.detective.forms': ['apply_secrets', 'coerce_numbers', 'new_server'],
     'seccats.cats.detective.jobs': ['Busy', 'HOSTKEY_TIMEOUT_SEC', 'Job', 'JobRunner'],
     'seccats.cats.detective.legacy': ['import_iptrace'],
     'seccats.cats.detective.paths': ['BASE', 'CONFIG_DIR', 'CONFIG_FILE', 'KNOWN_HOSTS', 'LOGS_DIR', 'OUT_DIR', 'RULES_DIR', 'base_dir', 'bundled_dir', 'ensure_runtime_files', 'resolve'],
     'seccats.cats.detective.session': ['ASCII_ONLY', 'EMPTY', 'SAME_AS_FAILED', 'Session'],
-    'seccats.cats.detective.views': ['check_progress', 'custom_prefill', 'done_view', 'ioc_view', 'local_sources', 'new_progress', 'period_range', 'period_view', 'progress', 'tidy_when'],
+    'seccats.cats.detective.views': ['MAX_DETAIL_ROWS', 'STATUS_FILTERS', 'check_progress', 'chip_detail', 'conn_rows', 'copy_logs_text', 'current_summaries', 'custom_prefill', 'done_view', 'history_detail', 'history_rows', 'ioc_view', 'ip_view', 'local_sources', 'new_progress', 'parse_errors_view', 'period_range', 'period_view', 'progress', 'result_view', 'tidy_when'],
 }

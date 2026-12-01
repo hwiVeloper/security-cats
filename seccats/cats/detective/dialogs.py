@@ -37,4 +37,9 @@ def pick_folder(title: str) -> str | None:
     return _first(webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER))
 
 
-DEFAULT = {"open_file": open_file, "save_file": save_file, "pick_folder": pick_folder}
+def open_path(path: str) -> None:
+    import os
+    os.startfile(path)  # noqa: S606 - 사용자가 고른 보고서 파일·폴더를 연다
+
+
+DEFAULT = {"open_file": open_file, "save_file": save_file, "pick_folder": pick_folder, "open_path": open_path}
