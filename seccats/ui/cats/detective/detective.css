@@ -1,0 +1,176 @@
+/* 탐정냥 화면 스타일. 냅냥(napi)과 같은 색·모양을 쓰고, 모든 선택자를 .detective 아래에 가둔다
+ * (본체·냅냥 화면과 서로 새어 나가지 않게). 외부 자원은 쓰지 않는다. */
+.detective{--bg:#fbf7f2; --panel:#ffffff; --panel2:#fffcf8; --ink:#3a2a20; --muted:#8a7a6e; --line:#efe5da;
+  --accent:#f29a3f; --accent-soft:#fff1e0; --accent-ink:#b8621a;
+  --green:#15803d; --amber:#b45309; --red:#b91c1c;
+  --crit-bg:#fde2e2; --crit:#991b1b; --high-bg:#ffedd5; --high:#9a3412; --med-bg:#fef6c7; --med:#854d0e;
+  --low-bg:#f1f5f9; --low:#475569;
+  --warn-bg:#fff7e6; --warn:#8a4b12;}
+.detective *{box-sizing:border-box}
+.detective{height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);
+  font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;line-height:1.5;font-size:13px}
+.detective button,.detective input,.detective select,.detective textarea{font-family:inherit;color:inherit;font-size:13px}
+.detective .muted{color:var(--muted)}
+.detective .small{font-size:12px}
+.detective .mono{font-family:Consolas,"D2Coding",monospace}
+.detective .red{color:var(--red)}
+.detective .amber{color:var(--amber)}
+.detective .green{color:var(--green)}
+.detective [hidden]{display:none !important}
+
+/* 머리줄과 탭 */
+.detective .det-head{display:flex;align-items:center;gap:8px;padding:10px 20px 0;background:var(--panel2)}
+.detective .det-head .cat-face{width:34px;height:34px}
+.detective .det-head h2{margin:0;font-size:19px;font-weight:800}
+.detective .det-head .muted{font-size:12px;margin-left:6px}
+.detective .tabs{display:flex;gap:4px;align-items:flex-end;padding:8px 20px 0;border-bottom:1px solid var(--line);background:var(--panel2)}
+.detective .tab{padding:7px 14px;border-radius:9px 9px 0 0;color:var(--muted);background:none;border:1px solid transparent;
+  border-bottom:0;cursor:pointer}
+.detective .tab:hover:not(:disabled){color:var(--ink)}
+.detective .tab:disabled{opacity:.45;cursor:default}
+.detective .tab.on{background:var(--bg);border-color:var(--line);margin-bottom:-1px;color:var(--ink);font-weight:700}
+.detective .tabs .srv-count{margin-left:auto;padding:0 0 8px;font-size:12px;color:var(--muted)}
+.detective .tabs .srv-count i{font-style:normal;color:var(--green)}
+.detective .tabs .srv-count.none i{color:var(--amber)}
+.detective .det-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.detective .det-view{flex:1;min-height:0;display:flex}
+
+/* 공통 부품 */
+.detective .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer;line-height:1.4;white-space:nowrap}
+.detective .btn:hover:not(:disabled){border-color:#e4d3c1}
+.detective .btn:disabled{opacity:.55;cursor:default}
+.detective .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.detective .btn.small{padding:3px 9px;font-size:12px}
+.detective .btn.danger{color:var(--red)}
+.detective .btn.on{background:var(--accent-soft);border-color:#f5c896;color:var(--accent-ink);font-weight:700}
+.detective .inp{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fff;min-width:0}
+.detective .inp:focus,.detective textarea:focus,.detective .sel:focus{outline:2px solid #f5c896;outline-offset:-1px}
+.detective .sel{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 8px;cursor:pointer}
+.detective textarea{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;resize:vertical;width:100%}
+.detective .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;flex-wrap:wrap}
+.detective .seg button{border:0;background:none;padding:5px 11px;cursor:pointer;border-right:1px solid var(--line)}
+.detective .seg button:last-child{border-right:0}
+.detective .seg button.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+.detective .seg button:disabled{opacity:.55;cursor:default}
+.detective .check{display:flex;gap:6px;align-items:center;margin:6px 0;cursor:pointer}
+.detective .card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.detective .card-title{font-weight:700;font-size:14px}
+.detective .notice{background:var(--accent-soft);border-radius:10px;padding:8px 12px;color:#8a4b12;font-size:12px}
+.detective .warnbox{background:var(--warn-bg);border:1px solid #f6d9a8;border-radius:10px;padding:7px 12px;color:var(--warn);font-size:12px}
+.detective .msg{min-height:1em;font-size:12px}
+.detective .msg.red{color:var(--red)} .detective .msg.green{color:var(--green)} .detective .msg.amber{color:var(--amber)}
+
+/* 등급 */
+.detective .grade{display:inline-block;border-radius:6px;padding:0 7px;font-size:11px;font-weight:800;letter-spacing:.2px}
+.detective .grade.CRITICAL{background:var(--crit-bg);color:var(--crit)}
+.detective .grade.HIGH{background:var(--high-bg);color:var(--high)}
+.detective .grade.MEDIUM{background:var(--med-bg);color:var(--med)}
+.detective .grade.LOW{background:var(--low-bg);color:var(--low)}
+.detective .grade.NONE{background:#f6f2ed;color:var(--muted)}
+.detective tr.g-CRITICAL td{background:#fff6f6} .detective tr.g-HIGH td{background:#fffaf3}
+
+/* 표 */
+.detective .tbl-wrap{overflow:auto;min-height:0;border:1px solid var(--line);border-radius:10px;background:#fff}
+.detective table.tbl{border-collapse:collapse;width:100%;font-size:12.5px}
+.detective .tbl th{position:sticky;top:0;background:#fffaf4;text-align:left;color:var(--muted);font-weight:600;
+  border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap;z-index:1}
+.detective .tbl th.sortable{cursor:pointer} .detective .tbl th.sortable:hover{color:var(--ink)}
+.detective .tbl td{border-bottom:1px solid #f6efe7;padding:5px 8px;vertical-align:top}
+.detective .tbl td.num,.detective .tbl th.num{text-align:right}
+.detective .tbl td.nowrap{white-space:nowrap}
+.detective .tbl td.long{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.detective .tbl tr.row{cursor:pointer}
+.detective .tbl tr.row:hover td{background:#fffaf4}
+.detective .tbl tr.row.sel td{background:var(--accent-soft)}
+.detective .tbl tr.bad td{color:var(--red)} .detective .tbl tr.good td.state{color:var(--green)}
+.detective .tbl .empty{text-align:center;color:var(--muted);padding:24px 6px}
+.detective .tbl tr.c2 td.code{color:var(--green)} .detective .tbl tr.c4 td.code{color:var(--amber)}
+.detective .tbl tr.c5 td.code{color:var(--red);font-weight:800} .detective .tbl tr.unp td{color:var(--muted)}
+
+/* 로그 점검: 왼쪽 칸 + 오른쪽 */
+.detective .det-check{flex:1;min-height:0;display:flex}
+.detective .left{width:370px;flex-shrink:0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel2)}
+.detective .left-scroll{flex:1;min-height:0;overflow-y:auto;padding:12px 14px}
+.detective .left-foot{border-top:1px solid var(--line);padding:10px 14px;background:var(--panel2)}
+.detective .left-foot .row{display:flex;gap:8px}
+.detective .left-foot .btn{flex:1}
+.detective .left-foot .btn.pri{flex:2;font-size:14px;padding:8px 12px}
+.detective .start-hint{margin-top:6px;color:var(--amber);font-size:12px;white-space:pre-line}
+.detective .sec{margin-bottom:14px}
+.detective .sec-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.detective .sec-head b{font-size:13.5px}
+.detective .sec-head .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;
+  font-size:12px;font-weight:800;align-items:center;justify-content:center}
+.detective .sec-head .sec-right{margin-left:auto;display:flex;gap:6px;flex-shrink:0}
+.detective .ioc-box{position:relative}
+.detective .ioc-box textarea{height:150px;font-family:Consolas,"D2Coding",monospace;font-size:12.5px}
+.detective .ioc-count{display:flex;align-items:baseline;gap:6px;margin-top:4px}
+.detective .ioc-count b{font-size:22px}
+.detective .ioc-msg{font-size:12px;white-space:pre-line;margin-top:2px}
+.detective .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.detective .range{font-size:12px;margin-top:6px}
+.detective .custom{display:grid;grid-template-columns:auto 1fr auto;gap:6px 6px;align-items:center;margin-top:6px}
+.detective .custom input[type=date]{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.detective .help{font-size:11.5px;color:var(--muted);white-space:pre-line;margin-top:4px}
+.detective .srv-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+.detective .srv-grid.one{grid-template-columns:1fr}
+.detective .srv-grid .check{margin:2px 0;min-width:0}
+.detective .srv-grid .check span{overflow-wrap:anywhere}
+.detective .srv-grid .state{font-size:11px;margin-left:4px}
+.detective .det-right{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto;padding:16px 20px}
+
+/* 빈 화면 */
+.detective .empty-guide{max-width:620px;margin:20px auto}
+.detective .empty-guide h2{margin:0 0 4px;font-size:20px}
+.detective .empty-guide .step{display:flex;gap:10px;align-items:center;padding:10px 12px;margin:6px 0;background:#fff;border:1px solid var(--line);border-radius:12px}
+.detective .empty-guide .step .n{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);
+  display:inline-flex;align-items:center;justify-content:center;font-weight:800}
+.detective .empty-guide .note{white-space:pre-line;margin-top:12px}
+.detective .empty-guide svg.cat-full{width:220px;height:180px;display:block;margin:0 auto 6px}
+
+/* 점검 중 */
+.detective .run-head{display:flex;align-items:baseline;gap:10px}
+.detective .run-head h2{margin:0;font-size:19px}
+.detective .run-total{display:flex;align-items:center;gap:14px;margin:14px 0 6px}
+.detective .run-total b{font-size:28px;min-width:72px}
+.detective .bar{flex:1;height:10px;border-radius:999px;background:#f1e8dd;overflow:hidden}
+.detective .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .4s ease-out}
+.detective .bar.fail i{background:var(--red)} .detective .bar.done i{background:var(--green)}
+.detective .run-rows{display:grid;grid-template-columns:auto 220px 1fr;gap:8px 12px;align-items:center;margin:14px 0}
+.detective .run-rows .name{font-weight:700;white-space:nowrap}
+.detective .run-rows .text{font-size:12px;overflow-wrap:anywhere}
+
+/* 대화상자·알림 */
+.detective .modal-back{position:fixed;inset:0;background:rgba(58,42,32,.28);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.detective .modal{background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(90,61,43,.25);width:480px;max-width:100%;max-height:100%;
+  display:flex;flex-direction:column;outline:none}
+.detective .modal.wide{width:900px}
+.detective .modal.mid{width:620px}
+.detective .modal-head{display:flex;align-items:flex-start;gap:10px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.detective .modal-head .ico{width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
+  font-weight:800;background:var(--accent-soft);color:var(--accent-ink);flex-shrink:0}
+.detective .modal-head .ico.ok{background:#e7f6ec;color:var(--green)} .detective .modal-head .ico.warn{background:var(--warn-bg);color:var(--amber)}
+.detective .modal-head h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.detective .modal-head .sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}
+.detective .modal-head .tt{flex:1;min-width:0}
+.detective .modal-x{border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted);padding:0 4px}
+.detective .modal-body{padding:12px 18px;overflow-y:auto;flex:1;min-height:0;white-space:normal}
+.detective .modal-body .pre{white-space:pre-line}
+.detective .modal-foot{display:flex;gap:6px;justify-content:flex-end;align-items:center;padding:10px 18px 14px;border-top:1px solid var(--line)}
+.detective .modal-foot .msg{margin-right:auto}
+.detective .fp{background:#fbf7f2;border-radius:10px;padding:8px 12px;margin:6px 0 10px;font-family:Consolas,monospace;overflow-wrap:anywhere;white-space:pre-line}
+.detective .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}
+.detective .stat{border-radius:12px;padding:8px 10px;background:#fbf7f2}
+.detective .stat b{display:block;font-size:22px}
+.detective .stat.found{background:#eef6ff} .detective .stat.c404{background:#fff7e6} .detective .stat.c500{background:#fdecec}
+.detective .stat.danger{background:#fde2e2}
+.detective .pw-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:8px 0}
+.detective .det-toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;
+  border-radius:999px;padding:8px 18px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80vw;
+  overflow-wrap:anywhere;text-align:center}
+.detective .det-toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1000px){
+  .detective .left{width:320px}
+  .detective .run-rows{grid-template-columns:auto 140px 1fr}
+}

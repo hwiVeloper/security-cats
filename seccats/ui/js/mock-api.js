@@ -14,11 +14,11 @@
     { id: "detective", name: "탐정냥", role: "침해의심 IP 점검", legacy: "iptrace.exe" }
   ];
   var ITEMS = empty ? [] : [
-    { cat: "detective", level: "action", title: "조치 필요", detail: "203.0.113.7 이 웹쉘 경로에 200 응답을 받았어요",
-      source: "11/25 14:20 점검 · WAS-03", target: "check/2026-11-25T14:20" },
+    { cat: "detective", level: "action", title: "조치가 필요한 점검이에요", detail: "방화벽 차단 요청함 (11/25)",
+      source: "11/25 14:20 점검", target: "history/12" },
     { cat: "sleepy", level: "warn", title: "잠꼬대 2개", detail: "deprecated 인데 아직 호출되는 API가 있어요",
       source: "정산 API · 11/24 스캔", target: "service/정산 API" },
-    { cat: "detective", level: "review", title: "검토 전 2건", detail: "확인 완료 표시를 안 한 점검이 있어요",
+    { cat: "detective", level: "review", title: "검토 전 점검 2건", detail: "점검 이력에서 확인 완료로 바꿔 주세요",
       source: "점검 이력", target: "history" }
   ];
   var servers = [
