@@ -30,6 +30,8 @@ from seccats.cats.sleepy.remote.command import build_remote_command
 from seccats.cats.sleepy.scan import ScanError, run_scan
 from seccats.cats.sleepy.secrets import SessionSecrets
 from seccats.cats.sleepy.endpoints import write_template
+from seccats.cats.sleepy.legacy import import_legacy as _import_legacy
+from seccats.cats.sleepy.legacy import legacy_status as _legacy_status
 from seccats.cats.sleepy.spec import SpecError, load_spec
 from seccats.cats.sleepy.store import load_result, refresh_notes, result_to_dict, safe_name, save_result
 
@@ -175,7 +177,7 @@ class Api:
                  open_key_file: Callable[[], str | None] = _webview_open_key_file,
                  open_spec_file: Callable[[], str | None] = _webview_open_spec_file,
                  exporter=None, today: Callable[[], date] = date.today,
-                 hostkey_timeout: float = HOSTKEY_TIMEOUT_SEC):
+                 hostkey_timeout: float = HOSTKEY_TIMEOUT_SEC, legacy_src: Path | None = None):
         self._config_path = Path(config_path) if config_path else paths.config_path()
         self._known_hosts = Path(known_hosts) if known_hosts else None
         self._results_dir = Path(results_dir) if results_dir else None
@@ -189,6 +191,7 @@ class Api:
         self._exporter = exporter
         self._today = today
         self._hostkey_timeout = hostkey_timeout
+        self._legacy_src = Path(legacy_src) if legacy_src else None  # None 이면 legacy.legacy_dir()
         self._lock = threading.RLock()  # 설정 읽기-수정-쓰기, 스캔 목록
         self._scans: dict[str, _Scan] = {}
         self._active: dict[str, str] = {}  # service -> scan_id
@@ -522,6 +525,19 @@ class Api:
     def delete_note(self, service: str, op_key: str) -> dict:
         self._update_notes(service, lambda notes: notes.pop(op_key, None))
         return {"ok": True}
+
+    # --------------------------------------------------------------- legacy
+
+    @_safe
+    def legacy_status(self) -> dict:
+        """예전 napi 데이터(%APPDATA%\napi)를 가져올 수 있는지. 냅냥 데이터 폴더는 설정 파일이 있는 폴더."""
+        return {"ok": True, **_legacy_status(self._config_path.parent, self._legacy_src)}
+
+    @_safe
+    def import_legacy(self) -> dict:
+        """예전 napi 설정·호스트 키·결과를 복사해 온다. 이미 있는 파일은 덮어쓰지 않는다."""
+        with self._lock:
+            return {"ok": True, **_import_legacy(self._config_path.parent, self._legacy_src)}
 
     # ----------------------------------------------------------------- export
 

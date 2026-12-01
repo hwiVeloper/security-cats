@@ -144,7 +144,8 @@ def env(tmp_path):
                   collector_factory=factory, spec_loader=lambda src: holder["spec"](src),
                   open_file=dialogs.open_file, save_file=dialogs.save_file,
                   open_key_file=dialogs.open_key_file, open_spec_file=dialogs.open_spec_file,
-                  exporter=exporter, today=lambda: TODAY, hostkey_timeout=5.0)
+                  exporter=exporter, today=lambda: TODAY, hostkey_timeout=5.0,
+                  legacy_src=tmp_path / "no-napi")
         return Api(**{**kw, **overrides})
 
     return {"api": make(), "make": make, "path": cfg_path, "tmp": tmp_path, "holder": holder,
@@ -950,12 +951,12 @@ PUBLIC = {
     "missing_secrets", "set_password", "set_passphrase", "start_scan", "get_scan_progress",
     "answer_hostkey", "cancel_scan", "get_result", "save_note", "delete_note", "export",
     "test_format", "secret_status", "clear_secret", "pick_key_file",
-    "pick_spec_file", "save_endpoint_template",
+    "pick_spec_file", "save_endpoint_template", "legacy_status", "import_legacy",
 }
 
 
 def test_public_method_count():
-    assert len(PUBLIC) == 22
+    assert len(PUBLIC) == 24
 
 
 def test_no_secret_in_any_return(env, tmp_path):
@@ -1009,6 +1010,8 @@ def test_no_secret_in_any_return(env, tmp_path):
     call("clear_secret", SVC, "WAS-01")
     call("clear_secret", "키 서비스", "K1")
     call("clear_secret", SVC, "없는서버")
+    call("legacy_status")
+    call("import_legacy")
 
     assert {name for name, _ in outs} == PUBLIC
     for name, out in outs:
@@ -1069,3 +1072,20 @@ def test_js_safe_param_names():
         if hit:
             bad[name] = hit
     assert bad == {}
+
+
+# ----------------------------------------------------------- 예전 napi 데이터
+
+
+def test_legacy_status_and_import(env, tmp_path):
+    api = env["api"]
+    assert api.legacy_status() == {"ok": True, "available": False, "path": str(tmp_path / "no-napi")}
+    assert api.import_legacy() == {"ok": False, "error": f"예전 napi 설정을 찾지 못했어요: {tmp_path / 'no-napi'}"}
+    src = tmp_path / "old"
+    src.mkdir()
+    (src / "napi-config.yaml").write_text("services: []\n", encoding="utf-8")
+    other = env["make"](config_path=tmp_path / "new" / "config.yaml", legacy_src=src)
+    assert other.legacy_status() == {"ok": True, "available": True, "path": str(src)}
+    assert other.import_legacy() == {"ok": True, "copied": 1, "skipped": 0}
+    assert (tmp_path / "new" / "config.yaml").exists()
+    assert other.legacy_status()["available"] is False

@@ -57,11 +57,12 @@ def test_home_summary_texts():
     assert home_summary(items, [a]) == "확인할 게 2건 있어요. 가장 급한 것부터 볼게요: 탐정냥 · 조치 필요"
 
 
-def test_registered_cats():
+def test_registered_cats(tmp_path, monkeypatch):
+    monkeypatch.setenv("NAPI_HOME", str(tmp_path / "no-napi"))  # 이 PC 의 실제 예전 napi 데이터를 보지 않게
     assert [c.id for c in CATS] == ["sleepy", "detective"]
     assert [c.name for c in CATS] == ["냅냥", "탐정냥"]
     assert [c.legacy for c in CATS] == ["napi.exe", "iptrace.exe"]
-    assert [c.briefing(CatContext(Path("."), [])) for c in CATS] == [[], []]
+    assert [c.briefing(CatContext(tmp_path, [])) for c in CATS] == [[], []]
 
 
 def test_cat_returning_bad_items_becomes_review_item():
