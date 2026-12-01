@@ -249,7 +249,7 @@
   function renderRight() {
     var r = E.right;
     U.clear(r);
-    if (S.view === "result" && root.DetResult) { root.DetResult.render(r); return; }
+    if (S.view === "result" && root.DetResult) return root.DetResult.render(r);
     if (S.view === "running") { buildRunning(r); return; }
     var steps = ["왼쪽 칸에 보안팀이 알려준 침해의심 IP 입력 (한 줄에 하나)", "조회 기간과 대상 서버 확인", "[점검 시작] 누르기"];
     U.append(r, el("div", { class: "empty-guide" },
@@ -296,7 +296,7 @@
     E.runFound.textContent = p.matched_lines ? "지금까지 의심 IP가 기록된 로그 " + p.matched_lines + "줄" : "";
   }
 
-  function setView(v) { S.view = v; renderRight(); }
+  function setView(v) { S.view = v; return Promise.resolve(renderRight()); }
 
   // ------------------------------------------------------------ 점검 시작·중지
   function askPasswords(names, draft, passwords) {
@@ -357,12 +357,12 @@
     }
     var v = stj.value;
     if (root.DetResult) root.DetResult.reset();
-    S.lastStatus = {};
-    setView("result");
-    if (root.DetResult) {
-      root.DetResult.servers().forEach(function (s) { S.lastStatus[s.name] = s.state; });
-    }
-    renderServers();
+    setView("result").then(function () {
+      // 서버 체크 칸 옆에 지난 점검의 서버 상태를 보여 준다
+      S.lastStatus = {};
+      if (root.DetResult) root.DetResult.servers().forEach(function (s) { S.lastStatus[s.name] = s.state; });
+      renderServers();
+    });
     doneDialog(v).then(function () {
       if (v.history_error) U.alert(v.history_error, "점검 이력", "error");
     });

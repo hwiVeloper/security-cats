@@ -33,7 +33,7 @@
 .detective .tabs .srv-count i{font-style:normal;color:var(--green)}
 .detective .tabs .srv-count.none i{color:var(--amber)}
 .detective .det-body{flex:1;min-height:0;display:flex;flex-direction:column}
-.detective .det-view{flex:1;min-height:0;display:flex}
+.detective .det-view{flex:1;min-height:0;min-width:0;display:flex}
 
 /* 공통 부품 */
 .detective .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer;line-height:1.4;white-space:nowrap}
@@ -88,7 +88,7 @@
 .detective .tbl tr.c5 td.code{color:var(--red);font-weight:800} .detective .tbl tr.unp td{color:var(--muted)}
 
 /* 로그 점검: 왼쪽 칸 + 오른쪽 */
-.detective .det-check{flex:1;min-height:0;display:flex}
+.detective .det-check{flex:1;min-height:0;min-width:0;display:flex}
 .detective .left{width:370px;flex-shrink:0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel2)}
 .detective .left-scroll{flex:1;min-height:0;overflow-y:auto;padding:12px 14px}
 .detective .left-foot{border-top:1px solid var(--line);padding:10px 14px;background:var(--panel2)}
@@ -170,7 +170,34 @@
   overflow-wrap:anywhere;text-align:center}
 .detective .det-toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* 결과 */
+.detective .res{display:flex;flex-direction:column;gap:10px;min-width:0}
+.detective .res>*{min-width:0}
+.detective .res-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.detective .res-cards .stat{border:1px solid transparent;text-align:left}
+.detective .res-cards .stat.click{cursor:pointer}
+.detective .res-cards .stat.click:hover{border-color:#e4d3c1}
+.detective .res-cards .stat.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.detective .res-cards .stat.total{background:#f6f2ed}
+.detective .chips{display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden}
+.detective .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;
+  padding:3px 6px 3px 12px;font-size:12px;white-space:nowrap;flex-shrink:0}
+.detective .chip.bad{border-color:#f3b4b4}
+.detective .chip i{font-style:normal}
+.detective .banner{display:flex;align-items:center;gap:10px}
+.detective .banner span{flex:1}
+.detective .ip-card,.detective .det-detail{padding:10px 12px}
+.detective .ip-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.detective .ip-head .check{margin:0}
+.detective .grow{flex:1}
+.detective .det-ip-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.detective .det-ip-head b{font-size:16px}
+.detective .log-foot{display:flex;gap:10px;align-items:flex-start;margin-top:6px}
+.detective .log-line{flex:1;overflow-wrap:anywhere}
+.detective .res-foot{display:flex;align-items:center;gap:8px;position:sticky;bottom:-16px;background:var(--bg);padding:8px 0 4px}
+
 @media (max-width:1000px){
   .detective .left{width:320px}
   .detective .run-rows{grid-template-columns:auto 140px 1fr}
+  .detective .res-cards{grid-template-columns:repeat(3,1fr)}
 }
