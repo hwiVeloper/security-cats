@@ -31,9 +31,33 @@ def make(home, **kw):
     return api, opened
 
 
-def test_public_methods():
-    assert sorted(n for n in dir(Api) if not n.startswith("_")) == [
-        "app_info", "delete_server", "get_home", "list_servers", "open_data_folder", "save_server"]
+def test_public_methods(home):
+    api, _ = make(home)
+    names = [n for n in dir(api) if not n.startswith("_")]
+    methods = sorted(n for n in names if inspect.ismethod(getattr(api, n)))
+    others = sorted(n for n in names if not inspect.ismethod(getattr(api, n)))
+    assert methods == ["app_info", "delete_server", "get_home", "list_servers", "open_data_folder", "save_server"]
+    assert others == ["sleepy"]  # pywebview 가 pywebview.api.sleepy.* 로 노출한다
+
+
+def test_sleepy_is_exposed_as_object(home):
+    from seccats.cats.sleepy.api import Api as SleepyApi
+    api, _ = make(home)
+    assert isinstance(api.sleepy, SleepyApi)
+    assert not callable(api.sleepy) and hasattr(api.sleepy, "__module__")
+    assert inspect.ismethod(api.sleepy.get_state)
+
+
+def test_shutdown_calls_sleepy(home):
+    calls = []
+
+    class FakeSleepy:
+        def _shutdown(self):
+            calls.append("sleepy")
+
+    api, _ = make(home, sleepy=FakeSleepy())
+    api._shutdown()
+    assert calls == ["sleepy"]
 
 
 # pywebview 는 Python 매개변수 이름으로 JS 함수를 만든다. JS 전역과 같은 이름이면 호출이 깨진다 (napi 에서 옮김).

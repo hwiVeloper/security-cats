@@ -1,7 +1,7 @@
 """화면(JS)이 부르는 API.
 
 pywebview 는 공개 메서드·공개 속성을 window.pywebview.api.* 로 노출하므로, 내부 상태는 모두 _ 로 시작한다.
-고양이별 API 는 다음 단계부터 하위 객체(pywebview.api.<고양이 id>.*)로 붙인다.
+고양이별 API 는 하위 객체로 붙인다 (냅냥: pywebview.api.sleepy.*).
 """
 from __future__ import annotations
 
@@ -53,10 +53,15 @@ def _server_from(data: dict) -> Server:
 class Api:
     def __init__(self, config_path: Path | None = None, cats: list[CatInfo] | None = None,
                  today: Callable[[], date] = date.today,
-                 open_folder: Callable[[Path], None] | None = None) -> None:
+                 open_folder: Callable[[Path], None] | None = None, sleepy: object | None = None) -> None:
         if cats is None:
             from seccats.cats import CATS
             cats = CATS
+        if sleepy is None:
+            from seccats.cats.sleepy.api import Api as SleepyApi
+            sleepy = SleepyApi()
+        # 공개 속성은 이것 하나. pywebview 가 하위 객체의 메서드를 pywebview.api.sleepy.* 로 노출한다.
+        self.sleepy = sleepy
         self._config_path = Path(config_path) if config_path else paths.config_path()
         self._cats = list(cats)
         self._today = today
@@ -122,4 +127,5 @@ class Api:
         return self._server_list(servers)
 
     def _shutdown(self) -> None:
-        """창이 닫힐 때 __main__ 이 부른다. 고양이가 이사 오면 진행 중인 작업 취소를 여기에 붙인다."""
+        """창이 닫힐 때 __main__ 이 부른다. 고양이들의 진행 중인 작업(스캔 등)을 멈춘다."""
+        self.sleepy._shutdown()
