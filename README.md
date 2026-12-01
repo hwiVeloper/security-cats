@@ -9,21 +9,24 @@
 
 ## 지금 상태
 
-**2단계(본체 만들기)까지 끝났어요.** 보안냥이 본체가 뜨고, 홈·고양이 레일·설정(서버 목록)이 있어요.
-냅냥·탐정냥은 아직 이사 전이라 고양이 자리에 안내만 나와요. 그동안은 예전 프로그램(`napi.exe`, `iptrace.exe`)을 써요.
+**3단계(냅냥 이사)까지 끝났어요.** 보안냥이 본체(홈·고양이 레일·설정)에 냅냥이 들어왔어요.
+냅냥은 napi 와 같은 화면·기능이고, 홈에 냅냥 브리핑(메모 없는 잠꼬대, 유령, 결과 신뢰도 낮음)이 떠요.
+예전 napi 데이터(`%APPDATA%\napi`)는 냅냥 화면의 **예전 napi 설정이 있어요 → 가져오기**로 옮겨요(복사만, 원본 유지, 이미 있는 파일은 덮어쓰지 않음).
+탐정냥은 아직 이사 전이라 안내만 나와요. 그동안은 `iptrace.exe` 를 써요.
 
 | 폴더 | 내용 |
 |---|---|
 | `seccats/` | 보안냥이 본체 (창·로딩 화면·시작 기록, 고양이 약속, 공통 서버 목록, 화면 `seccats/ui/`) |
-| `tests/` | 본체 테스트 |
+| `seccats/cats/sleepy/`, `seccats/ui/cats/sleepy/` | 냅냥 (napi 를 옮겨 온 것) |
+| `tests/`, `tests/sleepy/` | 본체·냅냥 테스트 |
 | `assets/`, `scripts/`, `security-cats.spec` | 아이콘·로딩 이미지, 빌드 |
-| `napi/` | napi 전체(커밋 이력 포함). 3단계에서 냅냥으로 옮겨 와요 |
+| `napi/` | napi 원본(커밋 이력 포함). 냅냥으로 옮겨 왔고, 6단계에서 지워요 |
 | `iptrace/` | iptrace 기준본(v1.1.0, 메일 기능 포함). 4단계에서 탐정냥으로 옮겨 와요 |
 | `tools/` | 공개 저장소용 사내 정보 검사 도구 |
 
 `napi/`·`iptrace/` 는 이관용 원본이라, 본체로 다 옮기면 6단계에서 지워요. 단계는 설계 문서 9절을 보세요.
 
-데이터는 `%APPDATA%\security-cats\` 에 저장해요(설정 `security-cats.yaml`, 시작 기록 `security-cats.log`). 비밀번호는 저장하지 않아요.
+데이터는 `%APPDATA%\security-cats\` 에 저장해요(설정 `security-cats.yaml`, 시작 기록 `security-cats.log`, 냅냥 `cats\sleepy\`). 비밀번호는 저장하지 않아요.
 
 ## 문서
 
@@ -54,13 +57,15 @@ cd iptrace; ..\.venv\Scripts\python -m pytest -q; cd ..
 .venv\Scripts\python -m pytest tools -q -p no:cacheprovider
 ```
 
+냅냥(napi) 테스트 일부는 `bash` 가 있어야 돌아요(원격 명령을 실제로 실행해 봄). PowerShell 에서 돌리면 그 테스트들은 건너뛰어요. Git for Windows 의 bash 에서 돌리면 전부 돌아요.
+
 ## 화면 미리보기 (목 API)
 
 ```powershell
 .venv\Scripts\python -m http.server 8770 --bind 127.0.0.1 --directory seccats\ui
 ```
 
-브라우저에서 `http://localhost:8770/?mock=1` 을 열어요. `?mock=1&empty=1` 은 확인할 것이 없는 홈이에요.
+브라우저에서 `http://localhost:8770/?mock=1` 을 열어요. `?mock=1&empty=1` 은 확인할 것이 없는 홈, `?mock=1&legacy=1#cat/sleepy` 는 예전 napi 설정 가져오기 카드예요.
 
 ## 빌드
 

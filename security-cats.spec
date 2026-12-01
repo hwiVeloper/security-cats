@@ -19,7 +19,8 @@ hookspath = _pyinstaller_hooks_contrib.get_hook_dirs() + [
 
 hiddenimports = (
     collect_submodules("webview.platforms")
-    + ["clr", "clr_loader", "pythonnet", "bottle", "proxy_tools"]
+    + ["seccats.cats.sleepy.report",  # 냅냥 api.py 가 importlib.import_module 로 불러서 정적 분석에 안 잡힌다
+       "clr", "clr_loader", "pythonnet", "bottle", "proxy_tools"]
 )
 
 a = Analysis(
