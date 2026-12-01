@@ -33,7 +33,14 @@
 
   function $(id) { return doc.getElementById(id); }
 
+  // 냅냥 화면이 숨어 있으면(홈·설정을 보는 중) 본체 레일과 알림으로 불러 준다.
+  function hidden() { return !!(rootEl && rootEl.closest("[hidden]")); }
+  function callShell(text) {
+    if (hidden() && root.SecCats && root.SecCats.attention) root.SecCats.attention("sleepy", text);
+  }
+
   function toast(text) {
+    callShell(text);
     var t = $("toast");
     t.textContent = text;
     t.classList.add("show");
@@ -414,6 +421,7 @@
     else { setInert($("app"), true); setInert($("detail"), true); }
     (rootEl || doc.body).appendChild(back);
     modals.push(handle);
+    callShell("확인을 기다려요: " + opts.title);  // 예: 호스트 키 확인 (답하지 않으면 시간이 지나 거절된다)
 
     function close() {
       if (closed) return;

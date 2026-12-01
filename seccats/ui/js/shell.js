@@ -49,7 +49,8 @@
     return null;
   }
 
-  // 위치 조각마다 인코딩: 서비스 이름 안의 한글·공백·"/" 도 한 조각으로 남는다.
+  // 위치 조각마다 인코딩(한글·공백). target 을 "/" 로 나눠 조각마다 인코딩하고, route() 는 고양이 id 뒤를
+  // 다시 "/" 로 이어 준다. 그래서 이름 안의 "/" 도 살아 있지만, 이름은 target 의 마지막 조각이어야 한다.
   function catHash(id, target) {
     var h = "#cat/" + encodeURIComponent(id);
     if (target) h += "/" + String(target).split("/").map(encodeURIComponent).join("/");
@@ -77,9 +78,35 @@
     return el("em", { class: "badge " + kind, "aria-label": "확인할 것 " + n + "건" }, String(n));
   }
 
-  function railItem(hash, face, label, on, extra) {
-    return el("a", { class: "rail-item" + (on ? " on" : ""), href: hash, "aria-current": on ? "page" : null },
+  function railItem(hash, face, label, on, extra, attn) {
+    return el("a", { class: "rail-item" + (on ? " on" : "") + (attn ? " attn" : ""), href: hash,
+      "aria-current": on ? "page" : null, title: attn || null },
       svg(face), label, extra || null);
+  }
+
+  // ------------------------------------------------------------ attention
+  // 숨어 있는 고양이 화면에서 대화상자(호스트 키 확인 등)나 알림이 뜨면, 레일에 표시하고 아래에 알림을 띄운다.
+  var attention = {};  // { catId: 마지막 알림 문구 }
+  var noticeTimer = null;
+
+  function notice(catId, text) {
+    var box = doc.getElementById("shell-notice");
+    if (!box) return;
+    clear(box);
+    var info = catInfo(catId);
+    append(box, [el("span", { text: (info ? info.name + " · " : "") + text }),
+      el("a", { class: "shell-notice-go", href: catHash(catId), text: "보기" })]);
+    box.classList.add("show");
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () { box.classList.remove("show"); }, 8000);
+  }
+
+  function attend(catId, text) {
+    var r = route();
+    if (r.name === "cat" && r.id === catId) return;  // 이미 보고 있다
+    attention[catId] = text;
+    renderRail();
+    notice(catId, text);
   }
 
   function renderRail() {
@@ -90,7 +117,7 @@
     append(rail, el("div", { class: "rail-sep", role: "separator" }));
     ((home && home.cats) || []).forEach(function (c) {
       append(rail, railItem(catHash(c.id), root.SecArt.face(c.id), c.name, r.name === "cat" && r.id === c.id,
-        badge(home.badges && home.badges[c.id])));
+        badge(home.badges && home.badges[c.id]), attention[c.id]));
     });
     append(rail, el("div", { class: "rail-item ghost", "aria-disabled": "true", title: "다음 보안 고양이가 들어올 자리예요" },
       el("div", { class: "plus", "aria-hidden": "true" }, "＋"), "곧 합류"));
@@ -124,6 +151,11 @@
 
   function render() {
     var r = route();
+    if (r.name === "cat" && attention[r.id]) {  // 그 고양이 화면을 열면 표시를 지운다
+      delete attention[r.id];
+      var box = doc.getElementById("shell-notice");
+      if (box) box.classList.remove("show");
+    }
     renderRail();
     if (r.name === "cat") {
       var info = catInfo(r.id), cv = cats[r.id];
@@ -175,6 +207,7 @@
 
   root.SecCats = {
     registerCat: function (v) { cats[v.id] = v; },
+    attention: attend,   // 고양이 화면이 숨어 있을 때 사용자를 불러야 하면 부른다: attention(catId, 문구)
     placeholder: placeholder,
     catHash: catHash,
     el: el, svg: svg, clear: clear, go: go, refresh: refresh,

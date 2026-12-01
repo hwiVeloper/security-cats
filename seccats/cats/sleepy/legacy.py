@@ -48,6 +48,11 @@ def import_legacy(data_dir: Path, src: Path | None = None) -> dict:
             skipped += 1
             continue
         b.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(a, b)
+        part = b.with_name(b.name + ".part")  # 다 쓴 뒤에 바꿔 넣어서, 도중에 실패해도 반쪽 파일이 남지 않게
+        try:
+            shutil.copyfile(a, part)
+            os.replace(part, b)
+        finally:
+            part.unlink(missing_ok=True)
         copied += 1
     return {"copied": copied, "skipped": skipped}

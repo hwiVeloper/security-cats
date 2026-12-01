@@ -1089,3 +1089,16 @@ def test_legacy_status_and_import(env, tmp_path):
     assert other.import_legacy() == {"ok": True, "copied": 1, "skipped": 0}
     assert (tmp_path / "new" / "config.yaml").exists()
     assert other.legacy_status()["available"] is False
+
+
+def test_import_goes_to_cat_folder_even_after_opening_other_config(env, tmp_path):
+    src = tmp_path / "old"
+    src.mkdir()
+    (src / "napi-config.yaml").write_text("services: []\n", encoding="utf-8")
+    other_cfg = tmp_path / "elsewhere" / "my.yaml"
+    other_cfg.parent.mkdir()
+    other_cfg.write_text("services: []\n", encoding="utf-8")
+    api = env["make"](config_path=other_cfg, legacy_src=src, data_dir=tmp_path / "cat")
+    assert api.import_legacy()["ok"] is True
+    assert (tmp_path / "cat" / "config.yaml").exists()
+    assert not (tmp_path / "elsewhere" / "config.yaml").exists()

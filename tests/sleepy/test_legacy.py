@@ -64,3 +64,21 @@ def test_legacy_dir_uses_napi_home(tmp_path, monkeypatch):
     monkeypatch.delenv("NAPI_HOME")
     monkeypatch.setenv("APPDATA", str(tmp_path))
     assert legacy.legacy_dir() == tmp_path / "napi"
+
+
+def test_import_is_atomic_per_file(tmp_path, monkeypatch):
+    src = make_src(tmp_path)
+    dst = tmp_path / "sleepy"
+    real = legacy.shutil.copyfile
+
+    def broken(a, b, *args, **kw):
+        real(a, b)
+        if str(a).endswith("napi-config.yaml"):
+            raise OSError("disk full")  # 쓰다가 실패
+
+    monkeypatch.setattr(legacy.shutil, "copyfile", broken)
+    with pytest.raises(OSError):
+        legacy.import_legacy(dst, src)
+    assert not (dst / "config.yaml").exists()  # 반쯤 쓴 파일이 남지 않는다
+    assert not list(dst.rglob("*.part"))
+    assert legacy.legacy_status(dst, src)["available"] is True  # 다시 가져올 수 있다
