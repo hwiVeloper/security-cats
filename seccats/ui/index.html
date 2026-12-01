@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>보안냥이</title>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="cats/sleepy/sleepy.css">
 </head>
 <body>
 <!-- 첫 화면이 그려질 때까지 보이는 로딩 표시. shell.js 가 첫 렌더 뒤에 없앤다. -->
@@ -13,17 +14,27 @@
   <div class="boot-spin" aria-hidden="true"></div>
   <p class="boot-text">불러오는 중…</p>
 </div>
-<div class="app">
+<div class="shell-app">
   <nav class="rail" id="rail" aria-label="고양이들"></nav>
-  <main class="main" id="main"></main>
+  <main class="shell-main" id="main"></main>
 </div>
 
+<!-- 본체 -->
 <script src="js/art.js"></script>
 <script src="js/mock-api.js"></script>
+<script src="cats/sleepy/js/mock-api.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/home.js"></script>
 <script src="js/settings.js"></script>
-<script src="js/cats/sleepy.js"></script>
+<!-- 냅냥 (napi 화면) -->
+<script src="cats/sleepy/js/cat.js"></script>
+<script src="cats/sleepy/js/render.js"></script>
+<script src="cats/sleepy/js/formats.js"></script>
+<script src="cats/sleepy/js/scan.js"></script>
+<script src="cats/sleepy/js/settings.js"></script>
+<script src="cats/sleepy/js/app.js"></script>
+<script src="cats/sleepy/js/mount.js"></script>
+<!-- 탐정냥 (안내 화면) -->
 <script src="js/cats/detective.js"></script>
 </body>
 </html>

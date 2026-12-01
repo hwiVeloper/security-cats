@@ -44,7 +44,7 @@
   var keySeq = 0;
   var fieldSeq = 0;
 
-  function api() { return root.pywebview.api; }
+  function api() { return root.NapiApp.api(); }
   function app() { return root.NapiApp; }
   function isErr(res) { return res && typeof res === "object" && !Array.isArray(res) && res.ok === false && typeof res.error === "string"; }
   function clone(v) { return v === undefined || v === null ? v : JSON.parse(JSON.stringify(v)); }

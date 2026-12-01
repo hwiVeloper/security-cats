@@ -26,7 +26,7 @@
   var startingService = null; // starting 동안 스캔 버튼을 잠글 서비스
   var formSeq = 0;
 
-  function api() { return root.pywebview.api; }
+  function api() { return root.NapiApp.api(); }
   function app() { return root.NapiApp; }
   function toast(t) { app().toast(t); }
   function isErr(res) { return res && typeof res === "object" && !Array.isArray(res) && res.ok === false && typeof res.error === "string"; }

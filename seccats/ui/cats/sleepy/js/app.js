@@ -1,5 +1,6 @@
 /* 메인 화면: 사이드바(서비스 목록), 냅냥 요약, 상태 탭, 표, 상세·메모 패널. 전역 NapiApp.
- * window.pywebview.api.* 만 쓴다 (?mock=1이면 mock-api.js가 같은 이름으로 대신한다).
+ * 보안냥이 안에서는 mount.js 가 NapiApp.start(pywebview.api.sleepy, 냅냥 영역)으로 시작한다
+ * (?mock=1 이면 mock-api.js 가 같은 이름으로 대신한다). 대화상자는 냅냥 영역 안에 붙인다.
  * onScan → scan.js(NapiScan), onAddService / onSettings → settings.js(NapiSettings).
  * openModal은 두 화면이 함께 쓰는 대화상자다.
  */
@@ -20,9 +21,12 @@
     result: null,
     window: "365",
     view: { status: "all", query: "", method: "", tag: "", notedOnly: false, sort: null, fresh: true },
-    detailKey: null
+    detailKey: null,
+    legacy: null,          // 예전 napi 데이터 가져오기 안내 (legacy_status 결과)
+    legacyDismissed: false
   };
   var api = null;
+  var rootEl = null;       // 냅냥 영역(.sleepy). 대화상자를 여기에 붙인다
   var toastTimer = null;
   var tableBox = null;
   var rowCount = null;
@@ -69,7 +73,33 @@
       var names = services().map(function (s) { return s.name; });
       if (names.indexOf(state.current) < 0) state.current = names.length ? names[0] : null;
       renderSidebar();
+      if (names.length || !api.legacy_status) { state.legacy = null; return; }
+      return api.legacy_status().then(function (res) { state.legacy = isError(res) ? null : res; });
     });
+  }
+
+  // 예전 napi 데이터 가져오기 카드 (서비스가 하나도 없고 가져올 게 있을 때)
+  function legacyCard() {
+    var lg = state.legacy;
+    if (!lg || !lg.available || state.legacyDismissed) return null;
+    var card = el("section", { class: "legacy-card", id: "legacy-card", "aria-label": "예전 napi 설정 가져오기" },
+      el("h3", null, "예전 napi 설정이 있어요"),
+      el("p", null, lg.path + " 에서 서비스·결과·메모를 가져와요. 원본은 그대로 둬요."));
+    var go = el("button", { type: "button", class: "btn pri", onclick: function () {
+      go.disabled = true;
+      api.import_legacy().then(function (res) {
+        go.disabled = false;
+        if (isError(res)) { toast(res.error); return; }
+        toast("가져왔어요: " + res.copied + "개 (이미 있어서 건너뜀 " + res.skipped + "개)");
+        return refresh();
+      });
+    } }, "가져오기");
+    var skip = el("button", { type: "button", class: "btn", onclick: function () {
+      state.legacyDismissed = true;
+      renderMain();
+    } }, "새로 시작");
+    card.appendChild(el("div", { class: "legacy-btns" }, go, skip));
+    return card;
   }
 
   function loadResult() {
@@ -174,6 +204,8 @@
     if (state.error) content.appendChild(el("div", { class: "banner", role: "alert" }, "⚠ 설정 파일을 읽지 못했어요: " + state.error));
 
     if (!state.current) {
+      var card = legacyCard();
+      if (card) content.appendChild(card);
       content.appendChild(el("div", { class: "empty-state" },
         svgNode(root.NapiCat.full({ animated: true })),
         el("h2", null, "아직 등록된 서비스가 없어요"),
@@ -380,7 +412,7 @@
 
     if (modals.length) setInert(modals[modals.length - 1].back, true);
     else { setInert($("app"), true); setInert($("detail"), true); }
-    doc.body.appendChild(back);
+    (rootEl || doc.body).appendChild(back);
     modals.push(handle);
 
     function close() {
@@ -432,31 +464,45 @@
 
   // ------------------------------------------------------------ start
 
-  // 로딩 표시(index.html #boot)에 잠든 냅냥 얼굴을 넣고, 첫 렌더가 끝나면(실패해도) 없앤다.
-  (function () {
-    var cat = $("boot-cat");
-    if (cat && !cat.firstChild && root.NapiCat) cat.appendChild(svgNode(root.NapiCat.face("asleep")));
-  })();
-
-  function hideBoot() {
-    var boot = $("boot");
-    if (!boot || boot.classList.contains("done")) return;
-    boot.classList.add("done");
-    setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 250);
-  }
-
+  // 보안냥이 mount.js 가 부른다. 로딩 표시는 본체 것을 쓴다.
   var started = false;
-  function start() {
-    if (started) return;
+  var ready = null;
+  function start(sleepyApi, el) {
+    if (started) return ready;
     started = true;
-    api = root.pywebview.api;
+    api = sleepyApi;
+    rootEl = el;
     $("add-service").addEventListener("click", function () { NapiApp.onAddService(); });
     $("open-settings").addEventListener("click", function () { NapiApp.onSettings(); });
     $("backdrop").addEventListener("click", closeDetail);
-    doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.detailKey && !modals.length) closeDetail(); });
-    refresh().catch(function () { toast("화면을 불러오지 못했어요"); }).then(hideBoot);
+    doc.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && state.detailKey && !modals.length && rootEl && !rootEl.closest("[hidden]")) closeDetail();
+    });
+    ready = refresh().catch(function () { toast("화면을 불러오지 못했어요"); });
+    return ready;
   }
 
-  root.addEventListener("pywebviewready", start);
-  if (root.pywebview && root.pywebview.api && typeof root.pywebview.api.get_state === "function" && !root.pywebview.napiMock) start();
+  // 홈의 [보기] 등으로 들어올 때: "service/<이름>" 이면 그 서비스를, "import" 면 가져오기 카드를 보여 준다.
+  function show(target) {
+    var p = ready || Promise.resolve();
+    return p.then(function () {
+      if (!target) return;
+      if (target.indexOf("service/") === 0) {
+        var name = target.slice("service/".length);
+        if (services().some(function (s) { return s.name === name; })) return selectService(name);
+        toast("서비스를 찾을 수 없어요: " + name);
+        return;
+      }
+      if (target === "import") {
+        state.legacyDismissed = false;
+        renderMain();
+        var card = $("legacy-card");
+        if (card) card.scrollIntoView({ block: "start" });
+      }
+    });
+  }
+
+  NapiApp.start = start;
+  NapiApp.show = show;
+  NapiApp.api = function () { return api; };
 })(window);

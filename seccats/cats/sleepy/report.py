@@ -30,7 +30,7 @@ def _embed_json(data: dict) -> str:
 
 def build_report_html(r: ServiceResult) -> str:
     template = (_UI / "report.html").read_text(encoding="utf-8")
-    css = (_UI / "css" / "app.css").read_text(encoding="utf-8")
+    css = (_UI / "sleepy.css").read_text(encoding="utf-8")
     js = "\n".join((_UI / "js" / name).read_text(encoding="utf-8")
                    for name in ("cat.js", "render.js"))
     data = _embed_json(result_to_dict(r))

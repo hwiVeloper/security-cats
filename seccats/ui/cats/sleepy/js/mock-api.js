@@ -865,13 +865,23 @@
     }
   };
 
-  root.pywebview = { api: mockApi, napiMock: true };
-  // &boot=<ms>: 로딩 표시(#boot)를 눈으로 확인할 수 있게 pywebviewready를 그만큼 늦춘다.
-  var bootDelay = /[?&]boot=(\d+)(&|$)/.exec(root.location.search);
-  function ready() {
-    setTimeout(function () { root.dispatchEvent(new Event("pywebviewready")); },
-      bootDelay ? Math.min(Number(bootDelay[1]), 30000) : 0);
-  }
-  if (root.document.readyState === "loading") root.document.addEventListener("DOMContentLoaded", ready);
-  else ready();
+  // 예전 napi 데이터 가져오기 (보안냥이 3단계). &legacy=1 일 때만 가져올 게 있다.
+  var legacyLeft = /[?&]legacy=1(&|$)/.test(root.location.search);
+  mockApi.legacy_status = function () {
+    return reply({ ok: true, available: legacyLeft && !(config.services || []).length,
+      path: "C:\\Users\\me\\AppData\\Roaming\\napi" });
+  };
+  mockApi.import_legacy = function () {
+    if (!legacyLeft) return reply({ ok: false, error: "예전 napi 설정을 찾지 못했어요: C:\\Users\\me\\AppData\\Roaming\\napi" });
+    legacyLeft = false;
+    config.services = clone(SERVICES_BACKUP);
+    config.services.forEach(function (s) { refresh(s.name); });
+    return reply({ ok: true, copied: 5, skipped: 0 });
+  };
+  var SERVICES_BACKUP = clone(config.services || []);
+  if (legacyLeft) config.services = [];  // 가져오기 전에는 서비스가 없는 상태로 시작
+
+  // 보안냥이 본체 목 API(js/mock-api.js)가 만든 다리에 냅냥 API 를 붙인다 (pywebview.api.sleepy.*).
+  root.pywebview = root.pywebview || { api: {} };
+  root.pywebview.api.sleepy = mockApi;
 })(window);

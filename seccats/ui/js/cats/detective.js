@@ -3,6 +3,10 @@
   "use strict";
   root.SecCats.registerCat({
     id: "detective",
-    mount: function (main, api, target, info) { root.SecCats.placeholder(main, info); }
+    mount: function (host, api, info) {
+      host.classList.add("sc");  // 본체 스타일(.sc)로 그리는 안내 화면
+      root.SecCats.placeholder(host, info);
+    },
+    show: function () {}
   });
 })(window);

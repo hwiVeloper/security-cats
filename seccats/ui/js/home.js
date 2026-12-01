@@ -30,7 +30,7 @@
     page.appendChild(el("h2", { class: "list-title" }, "확인할 것 " + items.length + "건",
       el("span", { class: "meta", text: home.today + " · 고양이 " + Object.keys(reporting).length + "마리가 보고했어요" })));
     items.forEach(function (i) {
-      var hash = "#cat/" + i.cat + (i.target ? "/" + i.target : "");
+      var hash = C.catHash(i.cat, i.target);
       page.appendChild(el("div", { class: "todo " + i.level },
         C.svg(root.SecArt.face(i.cat)),
         el("div", null,
