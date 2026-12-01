@@ -4,6 +4,7 @@ from seccats import __version__  # noqa: F401  (코어의 이력·리포트에 �
 
 APP_NAME = "보안냥이"
 
+from seccats.cats.detective.briefing import detective_briefing  # noqa: E402
 from seccats.contract import CatInfo  # noqa: E402
 
-CAT = CatInfo(id="detective", name="탐정냥", role="침해의심 IP 점검", legacy="iptrace.exe", briefing=lambda ctx: [])
+CAT = CatInfo(id="detective", name="탐정냥", role="침해의심 IP 점검", legacy="iptrace.exe", briefing=detective_briefing)

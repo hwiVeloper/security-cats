@@ -3,10 +3,11 @@
 security-cats-cli doctor가 지금 파일과 비교해 손으로 옮기다 빠지거나 섞인 파일을 찾는다.
 """
 VERSION = '0.1.0'
-CREATED = '2026-12-01 13:56'
+CREATED = '2026-12-01 13:59'
 
 FILES = {
-    'seccats/cats/detective/__init__.py': 'ade2ff95a50b5937',
+    'seccats/cats/detective/__init__.py': 'b2e58efb6b7e1d1b',
+    'seccats/cats/detective/briefing.py': '4537159215a401ae',
     'seccats/cats/detective/cli.py': '4559e138e2a43b08',
     'seccats/cats/detective/conntest.py': '74e4fddb232f13fc',
     'seccats/cats/detective/core/__init__.py': 'e3b0c44298fc1c14',
@@ -26,11 +27,13 @@ FILES = {
     'seccats/cats/detective/core/parser.py': 'b929c29e5be398b1',
     'seccats/cats/detective/core/report.py': '98d23daf7af6637b',
     'seccats/cats/detective/core/report_html.py': '81ecbc92d35ee344',
+    'seccats/cats/detective/legacy.py': '1b12f05c7b0b2636',
     'seccats/cats/detective/paths.py': 'c06423dc09bbe929',
 }
 
 NAMES = {
     'seccats.cats.detective': ['APP_NAME', 'CAT'],
+    'seccats.cats.detective.briefing': ['detective_briefing', 'log'],
     'seccats.cats.detective.cli': ['build_parser', 'cmd_check', 'cmd_doctor', 'cmd_ioc_normalize', 'cmd_servers_test', 'main'],
     'seccats.cats.detective.conntest': ['SAMPLE_LINES', 'run_connection_test'],
     'seccats.cats.detective.core': [],
@@ -50,5 +53,6 @@ NAMES = {
     'seccats.cats.detective.core.parser': ['EXAMPLES', 'FORMAT_HELP', 'LogFormatError', 'LogParser', 'PRESETS', 'XFF_SUFFIX', 'detect_format', 'extract_ips', 'guess_time', 'resolve_format', 'unparsed_record'],
     'seccats.cats.detective.core.report': ['MEMO', 'attachment_filename', 'console_summary', 'default_filename', 'email_html', 'email_text', 'email_title', 'has_xlsx', 'mask_query', 'reply_text', 'save', 'save_csv', 'save_xlsx', 'status_text'],
     'seccats.cats.detective.core.report_html': ['CSS', 'GRADE_TEXT', 'JS', 'build_html', 'save_html'],
+    'seccats.cats.detective.legacy': ['import_iptrace'],
     'seccats.cats.detective.paths': ['BASE', 'CONFIG_DIR', 'CONFIG_FILE', 'KNOWN_HOSTS', 'LOGS_DIR', 'OUT_DIR', 'RULES_DIR', 'base_dir', 'bundled_dir', 'ensure_runtime_files', 'resolve'],
 }
