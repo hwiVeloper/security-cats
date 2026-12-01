@@ -6,3 +6,5 @@ __pycache__/
 .claude/
 wheelhouse/
 *scrub-map*.json
+/dist/
+/build/
