@@ -6,7 +6,8 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ONEDIR = os.environ.get("SECCATS_ONEDIR") == "1"
 
-datas = [("seccats/ui", "seccats/ui")]
+datas = [("seccats/ui", "seccats/ui"),
+         ("seccats/cats/detective/rules", "seccats/cats/detective/rules")]  # 탐정냥 공격 규칙 (첫 실행 때 데이터 폴더로 복사)
 datas += collect_data_files("webview")  # pywebview의 js/ 와 WebView2 로더 dll
 
 # DRM이 entry_points.txt를 암호화해서 hook 자동 탐색이 불가능하다 (scripts/pyi_shim 참고).
