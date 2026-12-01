@@ -9,12 +9,21 @@
 
 ## 지금 상태
 
-**1단계(이사 준비)까지 끝났어요.** 두 프로그램을 이 저장소에 그대로 옮겨 놓은 상태예요.
+**2단계(본체 만들기)까지 끝났어요.** 보안냥이 본체가 뜨고, 홈·고양이 레일·설정(서버 목록)이 있어요.
+냅냥·탐정냥은 아직 이사 전이라 고양이 자리에 안내만 나와요. 그동안은 예전 프로그램(`napi.exe`, `iptrace.exe`)을 써요.
 
-- `napi/`: napi 전체(커밋 이력 포함). 냅냥이 될 코드.
-- `iptrace/`: iptrace 기준본(v1.1.0, 메일 기능 포함). 탐정냥이 될 코드.
+| 폴더 | 내용 |
+|---|---|
+| `seccats/` | 보안냥이 본체 (창·로딩 화면·시작 기록, 고양이 약속, 공통 서버 목록, 화면 `seccats/ui/`) |
+| `tests/` | 본체 테스트 |
+| `assets/`, `scripts/`, `security-cats.spec` | 아이콘·로딩 이미지, 빌드 |
+| `napi/` | napi 전체(커밋 이력 포함). 3단계에서 냅냥으로 옮겨 와요 |
+| `iptrace/` | iptrace 기준본(v1.1.0, 메일 기능 포함). 4단계에서 탐정냥으로 옮겨 와요 |
+| `tools/` | 공개 저장소용 사내 정보 검사 도구 |
 
-두 폴더는 이관용 원본이라, 본체(`seccats/`)로 다 옮기면 6단계에서 지워요. 단계는 설계 문서 9절을 보세요.
+`napi/`·`iptrace/` 는 이관용 원본이라, 본체로 다 옮기면 6단계에서 지워요. 단계는 설계 문서 9절을 보세요.
+
+데이터는 `%APPDATA%\security-cats\` 에 저장해요(설정 `security-cats.yaml`, 시작 기록 `security-cats.log`). 비밀번호는 저장하지 않아요.
 
 ## 문서
 
@@ -35,20 +44,33 @@ C:\Python312\python -m venv .venv
 
 ## 테스트
 
+이 PC 처럼 문서 보안(DRM)이 패키지 정보 파일(`.txt`)을 암호화하는 환경에서는 pytest 플러그인 자동 로드를 끄고 돌려요.
+
 ```powershell
+$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
+.venv\Scripts\python -m pytest tests -q
 cd napi; ..\.venv\Scripts\python -m pytest -q; cd ..
 cd iptrace; ..\.venv\Scripts\python -m pytest -q; cd ..
 .venv\Scripts\python -m pytest tools -q -p no:cacheprovider
 ```
 
+## 화면 미리보기 (목 API)
+
+```powershell
+.venv\Scripts\python -m http.server 8770 --bind 127.0.0.1 --directory seccats\ui
+```
+
+브라우저에서 `http://localhost:8770/?mock=1` 을 열어요. `?mock=1&empty=1` 은 확인할 것이 없는 홈이에요.
+
 ## 빌드
 
 ```powershell
+powershell -File scripts\build.ps1
 powershell -File napi\scripts\build.ps1
 cd iptrace; ..\.venv\Scripts\python -m PyInstaller build\iptrace.spec --clean --noconfirm; cd ..
 ```
 
-결과: `napi\dist\napi.exe`, `iptrace\dist\iptrace\iptrace.exe`·`iptrace-cli.exe`.
+결과: `dist\security-cats.exe`(보안냥이), `napi\dist\napi.exe`, `iptrace\dist\iptrace\iptrace.exe`·`iptrace-cli.exe`.
 
 ## 사내 정보
 
