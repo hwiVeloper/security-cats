@@ -1,0 +1,19 @@
+[project]
+name = "security-cats"
+version = "0.1.0"
+description = "보안냥이 — 보안 대응 기능을 고양이로 하나씩 붙여 가는 데스크톱 프로그램"
+requires-python = ">=3.12"
+dependencies = [
+    "pywebview>=5",
+    "paramiko>=3.4",
+    "PyYAML>=6",
+    "requests",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller", "Pillow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
