@@ -6,6 +6,7 @@ answer() 가 올 때까지(최대 hostkey_timeout 초) 기다린다. 답이 없�
 """
 from __future__ import annotations
 
+import copy
 import threading
 import time
 import uuid
@@ -88,7 +89,7 @@ class Job:
                 "kind": self.kind, "state": self.state, "elapsed_sec": int(end - self.started),
                 "prompt": {"id": p.id, "server": p.server, "host": p.host, "key_type": p.key_type,
                            "fingerprint": p.fingerprint} if p else None,
-                "progress": dict(self.progress), "value": self.value, "error": self.error,
+                "progress": copy.deepcopy(self.progress), "value": self.value, "error": self.error,
             }
 
 

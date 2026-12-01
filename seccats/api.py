@@ -53,15 +53,20 @@ def _server_from(data: dict) -> Server:
 class Api:
     def __init__(self, config_path: Path | None = None, cats: list[CatInfo] | None = None,
                  today: Callable[[], date] = date.today,
-                 open_folder: Callable[[Path], None] | None = None, sleepy: object | None = None) -> None:
+                 open_folder: Callable[[Path], None] | None = None, sleepy: object | None = None,
+                 detective: object | None = None) -> None:
         if cats is None:
             from seccats.cats import CATS
             cats = CATS
         if sleepy is None:
             from seccats.cats.sleepy.api import Api as SleepyApi
             sleepy = SleepyApi()
-        # 공개 속성은 이것 하나. pywebview 가 하위 객체의 메서드를 pywebview.api.sleepy.* 로 노출한다.
+        if detective is None:
+            from seccats.cats.detective.api import DetectiveApi
+            detective = DetectiveApi()
+        # 공개 속성은 고양이 API 뿐. pywebview 가 하위 객체의 메서드를 pywebview.api.<고양이>.* 로 노출한다.
         self.sleepy = sleepy
+        self.detective = detective
         self._config_path = Path(config_path) if config_path else paths.config_path()
         self._cats = list(cats)
         self._today = today
@@ -129,3 +134,4 @@ class Api:
     def _shutdown(self) -> None:
         """창이 닫힐 때 __main__ 이 부른다. 고양이들의 진행 중인 작업(스캔 등)을 멈춘다."""
         self.sleepy._shutdown()
+        self.detective._shutdown()

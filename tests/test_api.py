@@ -37,7 +37,7 @@ def test_public_methods(home):
     methods = sorted(n for n in names if inspect.ismethod(getattr(api, n)))
     others = sorted(n for n in names if not inspect.ismethod(getattr(api, n)))
     assert methods == ["app_info", "delete_server", "get_home", "list_servers", "open_data_folder", "save_server"]
-    assert others == ["sleepy"]  # pywebview 가 pywebview.api.sleepy.* 로 노출한다
+    assert others == ["detective", "sleepy"]  # pywebview 가 pywebview.api.<고양이>.* 로 노출한다
 
 
 def test_sleepy_is_exposed_as_object(home):
@@ -48,16 +48,26 @@ def test_sleepy_is_exposed_as_object(home):
     assert inspect.ismethod(api.sleepy.get_state)
 
 
-def test_shutdown_calls_sleepy(home):
+def test_detective_is_exposed_as_object(home):
+    from seccats.cats.detective.api import DetectiveApi
+    api, _ = make(home)
+    assert isinstance(api.detective, DetectiveApi)
+    assert not callable(api.detective) and inspect.ismethod(api.detective.get_state)
+
+
+def test_shutdown_calls_cats(home):
     calls = []
 
-    class FakeSleepy:
-        def _shutdown(self):
-            calls.append("sleepy")
+    class Fake:
+        def __init__(self, name):
+            self.name = name
 
-    api, _ = make(home, sleepy=FakeSleepy())
+        def _shutdown(self):
+            calls.append(self.name)
+
+    api, _ = make(home, sleepy=Fake("sleepy"), detective=Fake("detective"))
     api._shutdown()
-    assert calls == ["sleepy"]
+    assert calls == ["sleepy", "detective"]
 
 
 # pywebview 는 Python 매개변수 이름으로 JS 함수를 만든다. JS 전역과 같은 이름이면 호출이 깨진다 (napi 에서 옮김).

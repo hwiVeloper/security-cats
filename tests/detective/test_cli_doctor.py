@@ -27,7 +27,8 @@ def test_cli_prog_name(capsys):
 
 
 def _doctor(root):
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    # 하위 프로세스에는 monkeypatch 가 닿지 않는다. 데이터 폴더를 임시 폴더로 (실제 %APPDATA% 를 건드리지 않게)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", SECCATS_HOME=str(root / "home"))
     p = subprocess.run([sys.executable, "-m", "seccats.cli", "-c", str(root / "c.json"), "doctor"], cwd=root, env=env,
                        capture_output=True, text=True, encoding="utf-8", timeout=180)
     return p.returncode, p.stdout
@@ -48,6 +49,7 @@ def test_doctor_finds_half_copied_file(tmp_path):
 
     code, out = _doctor(tmp_path)
     assert code == 2, out
+    assert (tmp_path / "home" / "cats" / "detective" / "rules" / "signatures.json").exists()
     ver = next(x for x in out.splitlines() if "소스 파일 버전" in x)
     assert ver.startswith("  [주의]") and "seccats/cats/detective/core/report.py" in ver and "cli.py" not in ver
     mod = next(x for x in out.splitlines() if "모듈 내용" in x)
