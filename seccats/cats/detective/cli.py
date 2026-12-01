@@ -205,13 +205,12 @@ def cmd_doctor(args) -> int:
         probe.unlink()
         return str(paths.BASE)
 
-    def tk_check():
-        import tkinter
-        r = tkinter.Tk()
-        r.withdraw()
-        v = r.tk.call("info", "patchlevel")
-        r.destroy()
-        return f"Tcl/Tk {v}"
+    def webview2_check():
+        from seccats.__main__ import webview2_version
+        v = webview2_version()
+        if v is None:
+            raise RuntimeError("WebView2 런타임이 없습니다")
+        return "WebView2 " + ".".join(str(x) for x in v)
 
     def module(name):
         return lambda: getattr(importlib.import_module(name), "__version__", "설치됨")
@@ -234,9 +233,9 @@ def cmd_doctor(args) -> int:
         return str(history._db_path())
 
     def drm():
-        # exe면 _internal 폴더, 소스 실행이면 설치된 패키지 폴더(site-packages)를 본다
+        # exe면 압축을 푼 폴더(_MEIPASS), 소스 실행이면 설치된 패키지 폴더(site-packages)를 본다
         if getattr(sys, "frozen", False):
-            root = str(paths.bundled_dir())
+            root = str(getattr(sys, "_MEIPASS", paths.bundled_dir()))
         else:
             import sysconfig
             root = sysconfig.get_paths()["purelib"]
@@ -263,7 +262,7 @@ def cmd_doctor(args) -> int:
             raise Warn(f"배포본 목록({integrity.MANIFEST_FILE})이 없어 확인할 수 없습니다. 이 파일도 함께 옮기세요")
         base = f"배포본 {manifest.VERSION} ({manifest.CREATED})"
         if getattr(sys, "frozen", False):
-            return f"exe 안의 소스는 빌드할 때의 것. 빌드 전에 소스 폴더에서 'python -m iptrace doctor'로 확인하세요 · {base}"
+            return f"exe 안의 소스는 빌드할 때의 것. 빌드 전에 소스 폴더에서 'python -m seccats.cli doctor'로 확인하세요 · {base}"
         r = integrity.check_files(manifest)
         msgs = []
         if r["missing"]:
@@ -290,7 +289,7 @@ def cmd_doctor(args) -> int:
 
     check("실행 위치 쓰기 권한", writable)
     check("Python", lambda: f"{platform.python_version()} ({platform.architecture()[0]}, {'exe' if getattr(sys, 'frozen', False) else '소스'})")
-    check("화면(tkinter)", tk_check)
+    check("화면(WebView2)", webview2_check)
     check("SSH(paramiko)", module("paramiko"))
     check("엑셀 저장(openpyxl) - 없으면 CSV로 저장", module("openpyxl"))
     check("공격 규칙 파일", rules)
@@ -310,7 +309,7 @@ def cmd_doctor(args) -> int:
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="iptrace-cli", description=f"{APP_NAME} {__version__} - 침해의심 IP 로그 점검")
+    p = argparse.ArgumentParser(prog="security-cats-cli", description=f"{APP_NAME} {__version__} - 침해의심 IP 로그 점검")
     p.add_argument("-c", "--config", default=None, help="설정 파일 (기본: config/config.json)")
     sub = p.add_subparsers(dest="cmd", required=True)
 

@@ -10,6 +10,9 @@ $venv = @(".venv") | Where-Object { Test-Path "$_\Scripts\pyinstaller.exe" } | S
 if (-not $venv) { throw "virtualenv (.venv) not found" }
 & "$venv\Scripts\pyinstaller" security-cats.spec --noconfirm
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed (exit $LASTEXITCODE)" }
+# 명령줄 도구(security-cats-cli.exe)는 늘 단일 파일
+& "$venv\Scripts\pyinstaller" security-cats-cli.spec --noconfirm
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed for CLI (exit $LASTEXITCODE)" }
 
 if ($OneDir) {
     $dir = "dist\security-cats"
@@ -18,3 +21,4 @@ if ($OneDir) {
 } else {
     "dist\security-cats.exe: {0:N1} MB" -f ((Get-Item dist\security-cats.exe).Length / 1MB)
 }
+"dist\security-cats-cli.exe: {0:N1} MB" -f ((Get-Item dist\security-cats-cli.exe).Length / 1MB)
