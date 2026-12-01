@@ -62,3 +62,11 @@ def test_registered_cats():
     assert [c.name for c in CATS] == ["냅냥", "탐정냥"]
     assert [c.legacy for c in CATS] == ["napi.exe", "iptrace.exe"]
     assert [c.briefing(CatContext(Path("."), [])) for c in CATS] == [[], []]
+
+
+def test_cat_returning_bad_items_becomes_review_item():
+    bad = CatInfo("a", "가냥", "역할", "old.exe", lambda ctx: [{"level": "warn"}])
+    b = cat("b", "나냥", [it("warn", "b-warn")])
+    home = collect_briefing([bad, b], ctx_for)
+    assert [(i.cat, i.title) for i in home.items] == [("b", "b-warn"), ("a", "브리핑을 읽지 못했어요")]
+    assert home.items[1].detail == "TypeError"

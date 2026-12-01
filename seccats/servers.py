@@ -1,6 +1,7 @@
 """공통 서버 목록. 고양이들은 여기 등록된 서버를 골라 쓴다. 비밀번호는 저장하지 않는다."""
 from __future__ import annotations
 
+import ipaddress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
@@ -28,6 +29,18 @@ class Server:
     key_file: str | None = None
 
 
+def _bad_host(host: str) -> bool:
+    """주소만 받는다: 공백(전각 포함)·스킴·계정·경로·역슬래시·포트(:22)를 막는다. IPv6 주소의 : 는 허용."""
+    if any(ch.isspace() for ch in host) or any(b in host for b in _HOST_BAD) or "\\" in host:
+        return True
+    if ":" in host:
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            return True
+    return False
+
+
 def _key(name: str) -> str:
     return name.strip().casefold()
 
@@ -42,7 +55,7 @@ def load_servers(path: Path) -> list[Server]:
         return [Server(name=str(r["name"]), host=str(r["host"]), user=str(r["user"]),
                        port=int(r.get("port", 22)), auth=str(r.get("auth", "password")),
                        key_file=r.get("key_file")) for r in rows]
-    except (yaml.YAMLError, AttributeError, KeyError, TypeError, ValueError) as e:
+    except (OSError, yaml.YAMLError, AttributeError, KeyError, TypeError, ValueError) as e:
         raise ServerError(f"설정 파일을 읽지 못했어요: {type(e).__name__} {e}".strip()) from None
 
 
@@ -76,7 +89,7 @@ def validate_server(s: Server, others: list[Server]) -> list[str]:
     host = s.host or ""
     if not host.strip():
         msgs.append("호스트를 넣어 주세요.")
-    elif any(b in host for b in _HOST_BAD):
+    elif _bad_host(host):
         msgs.append(_HOST_MSG)
     if isinstance(s.port, bool) or not isinstance(s.port, int) or not 1 <= s.port <= 65535:
         msgs.append("포트는 1~65535 사이의 숫자여야 해요.")

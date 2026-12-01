@@ -139,3 +139,11 @@ def test_uses_saved_servers_in_cat_context(home):
 def test_shutdown_is_safe(home):
     api, _ = make(home)
     api._shutdown()
+
+
+def test_get_home_survives_unreadable_config(home):
+    (home / "security-cats.yaml").mkdir()
+    api, _ = make(home)
+    h = api.get_home()
+    assert h["ok"] is True and h["config_error"].startswith("설정 파일을 읽지 못했어요")
+    assert len(h["items"]) == 2

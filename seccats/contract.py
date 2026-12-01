@@ -52,7 +52,10 @@ def collect_briefing(cats: list[CatInfo], ctx_for: Callable[[CatInfo], CatContex
     for order, c in enumerate(cats):
         try:
             items = list(c.briefing(ctx_for(c)))
-        except Exception as e:  # 고양이 하나가 실패해도 홈은 뜬다
+            for item in items:
+                if not isinstance(item, BriefItem):
+                    raise TypeError(f"BriefItem 이 아닌 항목: {type(item).__name__}")
+        except Exception as e:  # 고양이 하나가 실패하거나 엉뚱한 항목을 줘도 홈은 뜬다
             log.exception("%s 브리핑 실패", c.id)
             items = [BriefItem(cat=c.id, level="review", title="브리핑을 읽지 못했어요",
                                detail=type(e).__name__, source=c.name)]

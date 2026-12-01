@@ -105,3 +105,21 @@ def test_remove_unknown_raises():
         sv.remove_server([Server("WAS-01", "10.0.0.1", "app")], "없음")
     assert str(e.value) == "서버를 찾을 수 없어요: 없음"
     assert sv.remove_server([Server("WAS-01", "10.0.0.1", "app")], "WAS-01") == []
+
+
+def test_unreadable_config_file_is_server_error(tmp_path):
+    p = tmp_path / "c.yaml"
+    p.mkdir()  # 파일 자리에 폴더 (잠김·권한 오류와 같은 OSError)
+    with pytest.raises(ServerError) as e:
+        sv.load_servers(p)
+    assert str(e.value).startswith("설정 파일을 읽지 못했어요")
+
+
+@pytest.mark.parametrize("host", ["10.0.0.1:22", "was　01", "\\was01", "was\t01"])
+def test_more_host_mistakes_are_blocked(host):
+    assert sv.validate_server(Server(**{**OK, "host": host}), []) == [
+        "호스트에는 주소만 넣어 주세요 (예: 10.0.0.1, was01.example). 계정은 계정 칸에 넣어요."]
+
+
+def test_ipv6_host_is_allowed():
+    assert sv.validate_server(Server(**{**OK, "host": "fe80::1"}), []) == []
