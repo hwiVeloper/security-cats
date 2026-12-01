@@ -3,11 +3,11 @@
 security-cats-cli doctor가 지금 파일과 비교해 손으로 옮기다 빠지거나 섞인 파일을 찾는다.
 """
 VERSION = '0.1.0'
-CREATED = '2026-12-01 14:20'
+CREATED = '2026-12-01 14:26'
 
 FILES = {
     'seccats/cats/detective/__init__.py': 'b2e58efb6b7e1d1b',
-    'seccats/cats/detective/api.py': '3a6baae4c5478c18',
+    'seccats/cats/detective/api.py': '2e962a7d5afeba4a',
     'seccats/cats/detective/briefing.py': '4537159215a401ae',
     'seccats/cats/detective/cli.py': '4559e138e2a43b08',
     'seccats/cats/detective/conntest.py': '74e4fddb232f13fc',

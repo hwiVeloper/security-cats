@@ -9,6 +9,7 @@ from __future__ import annotations
 import functools
 import inspect
 import os
+import re
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +17,7 @@ from typing import Callable
 
 from seccats.cats.detective import dialogs as dialogmod
 from seccats.cats.detective import conntest, forms, legacy, paths, views
-from seccats.cats.detective.core import audit, engine, history, ioc, report
+from seccats.cats.detective.core import ai, audit, engine, history, ioc, mailer, report, report_html
 from seccats.cats.detective.core.parser import EXAMPLES, FORMAT_HELP, LogParser, detect_format
 from seccats.cats.detective.core import config as cfgmod
 from seccats.cats.detective.core.detector import Signatures
@@ -43,6 +44,46 @@ def _safe(method):
     wrapper.__signature__ = inspect.signature(method)
     return wrapper
 
+
+# 보고서 저장·이메일 보내기 전에 AI 분석을 할 때 쓰는 문구 (원본 main_window SAVE_MODE·MAIL_MODE)
+_MODES = {
+    "save": {"act": "저장", "title": "보고서 저장", "before": "저장하기 전에", "obj": "보고서",
+             "next": "끝나면 저장합니다", "none": "저장하지 않았습니다", "sub": "", "go": "저장합니다"},
+    "mail": {"act": "보내기", "title": "이메일 보내기", "before": "보내기 전에", "obj": "첨부 보고서",
+             "next": "끝나면 이메일 보내기 창을 엽니다", "none": "보내지 않았습니다",
+             "sub": "다 받으면 이메일 보내기 창을 엽니다.", "go": "이메일 보내기 창을 엽니다"},
+}
+
+
+def _attach_name(name: str) -> str:
+    """첨부 파일 이름: 파일 이름에 쓸 수 없는 글자를 빼고 .html 로 끝나게 (원본 EmailDialog)."""
+    name = re.sub(r'[\\/:*?"<>|]', "", name or "").strip()
+    if name and not name.lower().endswith(".html"):
+        name += ".html"
+    return name
+
+
+def _ai_outcome(jobs, got: list, errs: list, stopped: bool, m: dict) -> dict:
+    """AI 일괄 분석이 끝난 뒤 보여 줄 문구 (원본 _ai_then.done)."""
+    total = len(jobs)
+    missed = [s.ioc_key for s, _ in jobs if s.ioc_key not in got]
+    why = "\n\n" + "\n".join(f"{k}: {e}" for k, e in errs[:3]) if errs else ""
+    slow = any("시간 초과" in e for _, e in errs)
+    kind, msg = "", ""
+    if missed and stopped:
+        kind = "stopped"
+        msg = (f"AI 분석을 중지했습니다. {total}개 중 {len(got)}개를 받았습니다. "
+               f"받지 못한 {len(missed)}개 IP는 AI 내용 없이 {m['go']}." + why)
+    elif missed:
+        kind = "retry"
+        msg = (f"AI 분석 {total}개 중 {len(got)}개를 받았습니다. 받지 못한 IP가 {len(missed)}개 있습니다." + why
+               + ("\n\nAI 서버가 바쁘거나 그 요청에 처음 답할 때는 느릴 수 있어, 다시 시도하면 될 때가 많습니다. "
+                  "자주 그러면 [서버 설정] > AI 분석에서 시간 제한을 늘리세요." if slow else "")
+               + f"\n\n[예] 받지 못한 IP 다시 시도    [아니요] 그 IP는 AI 내용 없이 {m['act']}    "
+                 f"[취소] {m['act']} 안 함 (받은 분석은 남습니다)")
+    return {"received": len(got), "total": total, "got": got, "missed": missed,
+            "failed": [{"ip": k, "error": e} for k, e in errs], "stopped": stopped, "timeout_hint": slow,
+            "kind": kind, "message": msg, "none_text": f"{m['none']}. 받은 AI 분석은 남아 있습니다."}
 
 def _server(cfg: dict, name: str) -> dict:
     try:
@@ -504,6 +545,305 @@ class DetectiveApi:
         tried = self.try_format(best[1], sample)
         return {"ok": True, "name": best[0], "pattern": best[1], "is_new": best[0] not in (formats or {}),
                 "line": tried["line"], "level": tried["level"]}
+
+    # ---------------------------------------------------------------- AI 분석
+
+    def _summary(self, result, ip: str):
+        s = next((x for x in result.summaries if x.ioc_key == ip), None)
+        if s is None:
+            raise _UserError("그 IP는 이번 점검에 없습니다.")
+        return s
+
+    def _ai_key(self, aicfg: dict) -> str:
+        """이번 실행에서 입력한 키, 없으면 [키 저장]으로 암호화해 둔 키."""
+        if not self._session.ai_key and aicfg.get("key_saved"):
+            try:
+                self._session.ai_key = ai.unprotect(aicfg["key_saved"])
+            except (OSError, ValueError, AttributeError):
+                raise _UserError("저장된 API 키를 풀지 못했습니다. [서버 설정] > AI 분석에서 키를 다시 입력하세요.") from None
+        return self._session.ai_key
+
+    def _ai_url(self, aicfg: dict) -> str:
+        try:
+            url = ai.endpoint(aicfg)
+            if aicfg.get("api") == "anthropic" and not (aicfg.get("model") or "").strip():
+                raise ai.AiError(ai.NEED_MODEL)
+        except ai.AiError as e:
+            raise _UserError(str(e)) from None
+        return url
+
+    def _note_view(self, result, ip: str) -> dict:
+        note = result.ai_notes[ip]
+        s = next((x for x in result.summaries if x.ioc_key == ip), None)
+        grade = s.grade if s else "-"
+        sub = (f"참고용 분석입니다. 위험도는 규칙 판정({grade})을 따르세요.  ·  모델 {note.model or '기본'}  ·  "
+               f"{note.lines_sent}/{note.lines_total}줄 보냄  ·  민감값 {'가림' if note.masked else '안 가림'}  ·  "
+               f"{note.elapsed:.0f}초  ·  {note.time:%m-%d %H:%M}" if note.time else "")
+        return {"title": f"AI 분석 · {ip}", "sub": sub, "answer": note.text, "prompt": note.prompt, "grade": grade}
+
+    @_safe
+    def ai_prepare(self, ip: str, force: bool) -> dict:
+        """[AI 분석]: 받은 분석이 있으면 그것을, 없으면 키가 필요한지·보내기 확인이 필요한지 알려 준다 (원본 run_ai)."""
+        with self._lock:
+            result = self._need_result()
+            if ip in result.ai_notes and not force:
+                return {"ok": True, "note": self._note_view(result, ip), "need_key": False, "confirm": None}
+            s = self._summary(result, ip)
+            recs = [r for r in result.records if r.ioc_key == ip]
+        aicfg = dict(self._cfg()["ai"])
+        url = self._ai_url(aicfg)
+        key = self._ai_key(aicfg)
+        host = url.split("/")[2]
+        confirm = None
+        if host not in self._session.ai_hosts:
+            p = ai.build_prompt(s, recs, int(aicfg.get("max_lines") or 60), bool(aicfg.get("mask", True)))
+            confirm = {"host": host, "lines": p.lines_sent, "groups": p.groups_sent, "masked": p.masked,
+                       "text": f"{ip}의 로그 {p.lines_sent}줄(같은 요청은 묶어 {p.groups_sent}줄)과 규칙 판정을 AI 서버로 보냅니다.\n\n"
+                               f"주소: {host}\n민감값 가림: {'켜짐' if p.masked else '꺼짐'}\n\n"
+                               "보낼까요? (이번 실행 동안 이 주소는 다시 묻지 않습니다)"}
+        return {"ok": True, "note": None, "need_key": not key and bool((aicfg.get("key_header") or "").strip()),
+                "key_label": f"AI API 키 · {url}", "confirm": confirm, "timeout": aicfg.get("timeout")}
+
+    @_safe
+    def set_ai_key(self, key: str) -> dict:
+        Session.check_ascii(key or "")
+        self._session.ai_key = (key or "").strip()
+        return {"ok": True}
+
+    @_safe
+    def confirm_ai_host(self, host: str) -> dict:
+        self._session.ai_hosts.add(host)
+        return {"ok": True}
+
+    @_safe
+    def ai_note(self, ip: str) -> dict:
+        with self._lock:
+            result = self._need_result()
+            if ip not in result.ai_notes:
+                raise _UserError("AI 분석을 아직 받지 않았습니다.")
+            return {"ok": True, **self._note_view(result, ip)}
+
+    @_safe
+    def ai_pending(self, mode: str) -> dict:
+        """보고서 저장·이메일 전에 AI 분석을 아직 받지 않은 IP (원본 _ai_before 의 질문 문구)."""
+        m = _MODES.get(mode, _MODES["save"])
+        cfg = self._cfg()
+        aicfg = cfg["ai"]
+        with self._lock:
+            result = self._need_result()
+            todo = [s.ioc_key for s in result.summaries if s.accessed and s.ioc_key not in result.ai_notes] \
+                if aicfg.get("enabled") else []
+            done_n = len(result.ai_notes)
+        if not todo:
+            return {"ok": True, "count": 0, "preview": [], "analyzed": done_n, "mode": m, "message": "", "ips": []}
+        try:
+            host = ai.endpoint(aicfg).split("/")[2]
+        except ai.AiError:
+            host = "(주소 설정 확인 필요)"
+        names = ", ".join(todo[:5]) + (f" 외 {len(todo) - 5}개" if len(todo) > 5 else "")
+        act = m["act"]
+        msg = (f"AI 분석을 아직 하지 않은 IP가 {len(todo)}개 있습니다.\n{names}\n\n"
+               f"{m['before']} AI로 분석해서 {m['obj']}에 넣을까요?"
+               + (f" (이미 분석한 {done_n}개는 받은 결과를 그대로 넣습니다)" if done_n else "") + "\n\n"
+               f"주소: {host}\n보내는 로그: IP마다 최대 {aicfg.get('max_lines')}줄 · "
+               f"민감값 가림 {'켜짐' if aicfg.get('mask', True) else '꺼짐'}\n\n"
+               f"[예] 분석한 뒤 {act}    [아니요] AI 분석 없이 {act}    [취소] {act} 안 함")
+        return {"ok": True, "count": len(todo), "preview": todo[:5], "ips": todo, "analyzed": done_n, "host": host,
+                "max_lines": aicfg.get("max_lines"), "masked": bool(aicfg.get("mask", True)), "mode": m,
+                "message": msg, "timeout": aicfg.get("timeout")}
+
+    @_safe
+    def start_ai(self, ips: list, mode: str) -> dict:
+        """IP 들을 차례로 AI 에 보낸다 (원본 run_ai·_ai_then). 받은 의견은 결과에 넣고, 실패한 IP 는 건너뛴다."""
+        if self._runner.busy():
+            raise Busy()
+        m = _MODES.get(mode or "", _MODES["save"])
+        aicfg = dict(self._cfg()["ai"])
+        url = self._ai_url(aicfg)
+        key = self._ai_key(aicfg)
+        if not key and (aicfg.get("key_header") or "").strip():
+            raise _UserError("AI API 키를 입력하세요.")
+        with self._lock:
+            result = self._need_result()
+            jobs = [(self._summary(result, ip), [r for r in result.records if r.ioc_key == ip]) for ip in ips or []]
+        self._session.ai_hosts.add(url.split("/")[2])     # 확인 창에서 이미 물었다
+        masked = bool(aicfg.get("mask", True))
+
+        def run(job):
+            got, errs = [], []
+            for i, (s, rs) in enumerate(jobs, 1):
+                if job.cancel.is_set():
+                    break
+                job.set_progress(index=i, total=len(jobs), ip=s.ioc_key)
+                try:
+                    note = ai.analyze(aicfg, key, s, rs)
+                except Exception as e:  # noqa: BLE001 - 한 IP가 실패해도 나머지는 계속 보낸다
+                    err = str(e) if isinstance(e, ai.AiError) else f"{type(e).__name__}: {e}"
+                    errs.append((s.ioc_key, err))
+                    audit.log_ai(s.ioc_key, url, 0, masked, False, err)
+                    if len(errs) >= 2 and not got:             # 처음부터 연달아 실패하면 설정 문제로 보고 멈춘다
+                        break
+                    continue
+                with self._lock:
+                    result.ai_notes[s.ioc_key] = note
+                audit.log_ai(s.ioc_key, url, note.lines_sent, note.masked, True)
+                got.append(s.ioc_key)
+            return _ai_outcome(jobs, got, errs, job.cancel.is_set(), m)
+        return {"ok": True, "job": self._runner.start("ai", run)}
+
+    @_safe
+    def test_ai(self, ai_draft: dict, key: str) -> dict:
+        """[AI 분석] 설정의 연결 테스트 (저장 전 값으로)."""
+        if self._runner.busy():
+            raise Busy()
+        aicfg = forms.coerce_numbers({"ai": dict(ai_draft or {})})["ai"]
+        key = (key or "").strip()
+        Session.check_ascii(key)
+        if not key:
+            saved = self._cfg()["ai"]
+            key = self._ai_key(dict(aicfg, key_saved=saved.get("key_saved", "")) if aicfg.get("key_saved") is True
+                               else aicfg)
+
+        def run(job):
+            try:
+                return {"ok": True, "line": ai.test_connection(aicfg, key)}
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "line": f"연결 실패: {e}"}
+        return {"ok": True, "job": self._runner.start("ai_test", run)}
+
+    # ---------------------------------------------------------------- 이메일
+
+    def _mail_token(self, em: dict) -> str:
+        """이번 실행에서 입력한 토큰, 없으면 [토큰 저장]으로 암호화해 둔 토큰."""
+        if not self._session.mail_token and em.get("token_saved"):
+            try:
+                self._session.mail_token = ai.unprotect(em["token_saved"])
+            except (OSError, ValueError, AttributeError):
+                raise _UserError("저장된 인증 토큰을 풀지 못했습니다. [서버 설정] > 이메일에서 토큰을 다시 입력하세요.") from None
+        return self._session.mail_token
+
+    def _attachment(self, result, em: dict) -> tuple[bytes, str]:
+        try:
+            html = report_html.build_html(result, mask=bool(em.get("mask_report", True)),
+                                          ioc_result=self._ioc_res).encode("utf-8")
+            err = "" if len(html) <= mailer.MAX_FILE else (
+                f"보고서가 10MB를 넘어 첨부할 수 없습니다 ({len(html) / 1e6:.1f}MB). [보고서 저장]으로 저장해 따로 전달하세요.")
+        except Exception as e:  # noqa: BLE001 - 첨부만 빠지고 본문은 보낼 수 있게
+            html, err = b"", f"보고서를 만들지 못했습니다: {type(e).__name__}: {e}"
+        return html, err
+
+    @_safe
+    def email_draft(self) -> dict:
+        em = dict(self._cfg()["email"])
+        aicfg = self._cfg()["ai"]
+        with self._lock:
+            result = self._need_result()
+            html, err = self._attachment(result, em)
+            pending = [s for s in result.summaries if s.accessed and s.ioc_key not in result.ai_notes] \
+                if aicfg.get("enabled") else []
+            title = report.email_title(result, em.get("title_prefix", ""))
+            name = report.attachment_filename(result, em.get("title_prefix", ""))   # 첨부 파일 이름에도 제목 앞말
+        size = f"{len(html) / 1024:.0f}KB" if len(html) < 1024 * 1024 else f"{len(html) / 1e6:.1f}MB"
+        return {"ok": True, "to": em.get("to", ""), "cc": em.get("cc", ""), "title": title, "memo": report.MEMO,
+                "attach_name": name, "attach_size": size, "attach_error": err, "pending_ai": len(pending),
+                "note": f"AI 분석을 받지 않은 IP {len(pending)}개는 AI 내용 없이 첨부됩니다." if pending else ""}
+
+    @_safe
+    def email_preview(self, memo: str, attach_name: str, attach: bool) -> dict:
+        with self._lock:
+            return {"ok": True, "text": report.email_text(self._need_result(), memo or "",
+                                                          (attach_name or "") if attach else "")}
+
+    @_safe
+    def need_mail_token(self) -> dict:
+        em = self._cfg()["email"]
+        return {"ok": True, "need": not self._mail_token(em) and bool((em.get("token_header") or "").strip())}
+
+    @_safe
+    def set_mail_token(self, token: str) -> dict:
+        Session.check_ascii(token or "")
+        self._session.mail_token = (token or "").strip()
+        return {"ok": True}
+
+    @_safe
+    def send_email(self, form: dict) -> dict:
+        """[이메일 보내기]의 [보내기] (원본 _email_compose 뒷부분)."""
+        if self._runner.busy():
+            raise _UserError("진행 중인 작업이 끝나면 보낼 수 있습니다.")
+        if not (form.get("to") or "").strip():
+            raise _UserError("받는 사람을 넣으세요.")
+        if not (form.get("title") or "").strip():
+            raise _UserError("제목을 넣으세요.")
+        em = dict(self._cfg()["email"])
+        attach = bool(form.get("attach"))
+        with self._lock:
+            result = self._need_result()
+            name = _attach_name(form.get("attach_name") or "") or report.attachment_filename(
+                result, em.get("title_prefix", ""))
+            html, err = self._attachment(result, em) if attach else (b"", "")
+            if attach and err:
+                raise _UserError(err)
+            # 본문은 요약 카드·IP 표가 든 HTML (규격상 text/html 허용). 전할 말만 사용자가 고친다
+            body = report.email_html(result, form.get("memo") or "", name if attach else "")
+        token = self._mail_token(em)
+        if not token and (em.get("token_header") or "").strip():
+            raise _UserError("메일 발송 API 인증 토큰을 입력하세요.")
+        try:
+            url = mailer.endpoint(em)
+            to, cc = mailer.split_addrs(form.get("to") or ""), mailer.split_addrs(form.get("cc") or "")
+            req = mailer.build_request(em, to, cc, form["title"], body, [(name, html)] if attach else [],
+                                       content_type="text/html")
+        except mailer.MailError as e:
+            raise _UserError(str(e)) from None
+
+        def run(job):
+            try:
+                r = mailer.send(em, token, req)
+            except Exception as e:  # noqa: BLE001
+                audit.log_email(url, req.get("ordNo", ""), len(to), len(cc), attach, False, error=str(e))
+                raise _UserError(f"이메일을 보내지 못했습니다.\n\n{e}" if isinstance(e, mailer.MailError)
+                                 else f"이메일 보내는 중 오류: {type(e).__name__}: {e}") from None
+            audit.log_email(url, r.ord_no, len(to), len(cc), attach, True, r.tr_no)
+            return {"n_to": len(to), "n_cc": len(cc), "attached": attach, "status": r.status, "tr_no": r.tr_no,
+                    "ord_no": r.ord_no,
+                    "toast": f"이메일을 보냈습니다 (받는 사람 {len(to)}명{', 보고서 첨부' if attach else ''}).",
+                    "info": f"이메일을 보냈습니다.\n\n받는 사람: {', '.join(to)}" + (f"\n참조: {', '.join(cc)}" if cc else "")
+                            + f"\n첨부: {name if attach else '없음'}\n처리 상태: {r.status or '-'} · "
+                              f"거래번호: {r.tr_no or '-'} · 주문번호: {r.ord_no}"}
+        return {"ok": True, "job": self._runner.start("mail", run)}
+
+    @_safe
+    def send_test_mail(self, email_draft: dict, sender: str, to: str, token: str) -> dict:
+        """[이메일] 설정의 [시험 메일 보내기] (원본 settings_page.test_mail)."""
+        if self._runner.busy():
+            raise Busy()
+        missing = [n for n, v in (("발신자", sender), ("받는 사람", to)) if not (v or "").strip()]
+        if missing:
+            raise _UserError(f"{', '.join(missing)}을(를) 넣으세요.")
+        em = forms.coerce_numbers({"email": dict(email_draft or {})})["email"]
+        if em.get("token_saved") is True:
+            em["token_saved"] = self._cfg()["email"].get("token_saved", "")
+        token = (token or "").strip()
+        Session.check_ascii(token)
+        try:
+            url = mailer.endpoint(em)
+            token = token or self._mail_token(em)
+            to_list = mailer.split_addrs(to)
+            body = mailer.build_request(dict(em, sender=sender.strip()), to_list, [],
+                                        f"{em.get('title_prefix', '')} 시험 메일".strip(),
+                                        "IPtrace 메일 발송 설정 확인용 시험 메일입니다.")
+        except mailer.MailError as e:
+            raise _UserError(str(e)) from None
+
+        def run(job):
+            try:
+                r = mailer.send(em, token, body)
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "line": f"보내기 실패: {e}"}
+            audit.log_email(url, r.ord_no, len(to_list), 0, False, True, r.tr_no)
+            return {"ok": True, "line": f"보냈습니다 ({r.elapsed:.1f}초, 받는 사람 {len(to_list)}명) · 처리 상태 "
+                                        f"{r.status or '-'} · 거래번호 {r.tr_no or '-'}. 받은편지함을 확인하세요."}
+        return {"ok": True, "job": self._runner.start("mail_test", run)}
 
     def _shutdown(self) -> None:
         """창이 닫힐 때 본체가 부른다. 진행 중인 작업을 멈추고 걸린 질문을 거절한다."""
